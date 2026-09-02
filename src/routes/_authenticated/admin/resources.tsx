@@ -171,7 +171,7 @@ function AdminResources() {
                   {r.is_published ? "published" : "draft"}
                 </Badge>
                 <Button asChild size="sm" variant="outline">
-                  <Link to="/admin/resources/$id" params={{ id: r.id }}>
+                  <Link to="/admin/resource-access/$id" params={{ id: r.id }}>
                     Access
                   </Link>
                 </Button>
