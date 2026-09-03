@@ -23,6 +23,8 @@
 - [x] Admin area: dashboard, users & groups, resources + uploads, resource access, requests
 
 ## Phase 4 — Follow-ups
-- [ ] Seed categories/resources with real content
+- [x] Seed library categories + site settings
+- [x] In-app notification centre (bell + mark as read)
+- [ ] Seed real resources (needs uploaded files)
 - [ ] RAG ingestion pipeline into resource_chunks
 - [ ] Email notifications for request decisions
