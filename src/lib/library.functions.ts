@@ -193,3 +193,21 @@ export const listMyNotifications = createServerFn({ method: "GET" })
       .limit(50);
     return data ?? [];
   });
+
+export const markNotificationsRead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id?: string } | undefined) => input ?? {})
+  .handler(async ({ data, context }) => {
+    let query = context.supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("user_id", context.userId)
+      .eq("is_read", false);
+    if (data.id) {
+      const { assertUuid } = await import("./guards.server");
+      assertUuid(data.id, "notification id");
+      query = query.eq("id", data.id);
+    }
+    await query;
+    return { ok: true };
+  });
