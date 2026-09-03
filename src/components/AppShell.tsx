@@ -46,10 +46,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-border px-4 py-3 lg:hidden">
+        <header className="flex items-center gap-3 border-b border-border px-4 py-3">
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Open menu">
+              <Button variant="ghost" size="icon" aria-label="Open menu" className="lg:hidden">
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
@@ -58,9 +58,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Nav isAdmin={isAdmin} name={profile?.full_name ?? ""} />
             </SheetContent>
           </Sheet>
-          <span className="font-display text-base font-bold">
+          <span className="font-display text-base font-bold lg:hidden">
             LEVELUP <span className="text-accent">E-LIBRARY</span>
           </span>
+          <div className="ml-auto">
+            <NotificationBell />
+          </div>
         </header>
         <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>
