@@ -33,6 +33,7 @@ const adminLinks = [
   { to: "/admin/users", label: "Users & groups", icon: Shield },
   { to: "/admin/resources", label: "Resources", icon: BookOpen },
   { to: "/admin/requests", label: "Requests", icon: Download },
+  { to: "/admin/ai", label: "AI settings", icon: Sparkles },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
