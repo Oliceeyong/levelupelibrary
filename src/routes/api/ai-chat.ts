@@ -178,8 +178,13 @@ export const Route = createFileRoute("/api/ai-chat")({
 
         const stream = new ReadableStream<Uint8Array>({
           async start(controller) {
-            const send = (obj: unknown) =>
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+            const send = (obj: unknown) => {
+              try {
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+              } catch {
+                /* client disconnected */
+              }
+            };
             if (newTitle) send({ type: "title", title: newTitle });
 
             const reader = upstream.body!.getReader();
@@ -240,7 +245,11 @@ export const Route = createFileRoute("/api/ai-chat")({
                 message: "LEVELUP AI is temporarily unavailable. Please try again.",
               });
             }
-            controller.close();
+            try {
+              controller.close();
+            } catch {
+              /* already closed */
+            }
           },
           cancel() {
             /* nothing to clean up; persistence happens in start() */
