@@ -21,6 +21,7 @@ import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedResearchRouteImport } from './routes/_authenticated/research'
 import { Route as ApiAiChatRouteImport } from './routes/api/ai-chat'
 import { Route as ApiAiImageRouteImport } from './routes/api/ai-image'
+import { Route as ApiAiVideoRouteImport } from './routes/api/ai-video'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminAiRouteImport } from './routes/_authenticated/admin/ai'
 import { Route as AuthenticatedAdminRequestsRouteImport } from './routes/_authenticated/admin/requests'
@@ -88,6 +89,11 @@ const ApiAiImageRoute = ApiAiImageRouteImport.update({
   path: '/api/ai-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiVideoRoute = ApiAiVideoRouteImport.update({
+  id: '/api/ai-video',
+  path: '/api/ai-video',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -139,6 +145,7 @@ export interface FileRoutesByFullPath {
   '/research': typeof AuthenticatedResearchRoute
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-image': typeof ApiAiImageRoute
+  '/api/ai-video': typeof ApiAiVideoRoute
   '/admin/ai': typeof AuthenticatedAdminAiRoute
   '/admin/requests': typeof AuthenticatedAdminRequestsRoute
   '/admin/resources': typeof AuthenticatedAdminResourcesRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/research': typeof AuthenticatedResearchRoute
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-image': typeof ApiAiImageRoute
+  '/api/ai-video': typeof ApiAiVideoRoute
   '/admin/ai': typeof AuthenticatedAdminAiRoute
   '/admin/requests': typeof AuthenticatedAdminRequestsRoute
   '/admin/resources': typeof AuthenticatedAdminResourcesRoute
@@ -180,6 +188,7 @@ export interface FileRoutesById {
   '/_authenticated/research': typeof AuthenticatedResearchRoute
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-image': typeof ApiAiImageRoute
+  '/api/ai-video': typeof ApiAiVideoRoute
   '/_authenticated/admin/ai': typeof AuthenticatedAdminAiRoute
   '/_authenticated/admin/requests': typeof AuthenticatedAdminRequestsRoute
   '/_authenticated/admin/resources': typeof AuthenticatedAdminResourcesRoute
@@ -202,6 +211,7 @@ export interface FileRouteTypes {
     | '/research'
     | '/api/ai-chat'
     | '/api/ai-image'
+    | '/api/ai-video'
     | '/admin/ai'
     | '/admin/requests'
     | '/admin/resources'
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | '/research'
     | '/api/ai-chat'
     | '/api/ai-image'
+    | '/api/ai-video'
     | '/admin/ai'
     | '/admin/requests'
     | '/admin/resources'
@@ -242,6 +253,7 @@ export interface FileRouteTypes {
     | '/_authenticated/research'
     | '/api/ai-chat'
     | '/api/ai-image'
+    | '/api/ai-video'
     | '/_authenticated/admin/ai'
     | '/_authenticated/admin/requests'
     | '/_authenticated/admin/resources'
@@ -258,6 +270,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiImageRoute: typeof ApiAiImageRoute
+  ApiAiVideoRoute: typeof ApiAiVideoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -344,6 +357,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ai-image'
       fullPath: '/api/ai-image'
       preLoaderRoute: typeof ApiAiImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-video': {
+      id: '/api/ai-video'
+      path: '/api/ai-video'
+      fullPath: '/api/ai-video'
+      preLoaderRoute: typeof ApiAiVideoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
@@ -462,6 +482,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiImageRoute: ApiAiImageRoute,
+  ApiAiVideoRoute: ApiAiVideoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
