@@ -9,6 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  adminGetMediaSettings,
+  adminMediaAnalytics,
+  adminUpdateMediaSettings,
+} from "@/lib/media.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/ai")({
   head: () => ({
@@ -186,7 +191,203 @@ function AdminAiPage() {
           administrators.
         </p>
       </section>
+
+      <MediaSection />
     </div>
+  );
+}
+
+function MediaSection() {
+  const queryClient = useQueryClient();
+  const getFn = useServerFn(adminGetMediaSettings);
+  const updateFn = useServerFn(adminUpdateMediaSettings);
+  const statsFn = useServerFn(adminMediaAnalytics);
+
+  const settings = useQuery({ queryKey: ["admin-media-settings"], queryFn: () => getFn({}) });
+  const stats = useQuery({ queryKey: ["admin-media-analytics"], queryFn: () => statsFn({}) });
+  const [form, setForm] = useState({
+    imageEnabled: true,
+    imageDailyLimit: 10,
+    imageMaxPerRequest: 2,
+    imageMaxQuality: "high",
+    imageDownload: "all_users",
+    videoEnabled: true,
+    videoDailyLimit: 3,
+    videoMaxDurationSeconds: 40,
+    videoMaxConcurrent: 1,
+    videoMaxQuality: "720p",
+    videoDownload: "all_users",
+  });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (settings.data) setForm(settings.data);
+  }, [settings.data]);
+
+  async function save() {
+    setSaving(true);
+    try {
+      await updateFn({ data: form });
+      toast.success("Media settings saved");
+      queryClient.invalidateQueries({ queryKey: ["admin-media-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["ai-media-caps"] });
+    } catch {
+      toast.error("Could not save media settings.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <section className="surface-panel p-6">
+        <h2 className="text-base font-semibold">Image &amp; video generation</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          The configured video provider generates up to 40 seconds per video, so longer durations
+          cannot be offered to members.
+        </p>
+        {settings.isLoading ? (
+          <Skeleton className="mt-4 h-48 w-full" />
+        ) : (
+          <div className="mt-4 grid gap-5 sm:grid-cols-2">
+            <div className="flex items-center justify-between gap-4">
+              <Label>Image generation enabled</Label>
+              <Switch
+                checked={form.imageEnabled}
+                onCheckedChange={(imageEnabled) => setForm((f) => ({ ...f, imageEnabled }))}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <Label>Video generation enabled</Label>
+              <Switch
+                checked={form.videoEnabled}
+                onCheckedChange={(videoEnabled) => setForm((f) => ({ ...f, videoEnabled }))}
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="imgLimit">Images per user per day</Label>
+              <Input
+                id="imgLimit"
+                type="number"
+                min={1}
+                max={200}
+                value={form.imageDailyLimit}
+                onChange={(e) => setForm((f) => ({ ...f, imageDailyLimit: Number(e.target.value) }))}
+              />
+            </div>
+            <div>
+              <Label htmlFor="imgPer">Images per request</Label>
+              <Input
+                id="imgPer"
+                type="number"
+                min={1}
+                max={4}
+                value={form.imageMaxPerRequest}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, imageMaxPerRequest: Number(e.target.value) }))
+                }
+              />
+            </div>
+            <div>
+              <Label htmlFor="vidLimit">Videos per user per day</Label>
+              <Input
+                id="vidLimit"
+                type="number"
+                min={1}
+                max={50}
+                value={form.videoDailyLimit}
+                onChange={(e) => setForm((f) => ({ ...f, videoDailyLimit: Number(e.target.value) }))}
+              />
+            </div>
+            <div>
+              <Label htmlFor="vidDur">Maximum video length (seconds)</Label>
+              <Input
+                id="vidDur"
+                type="number"
+                min={3}
+                max={40}
+                value={form.videoMaxDurationSeconds}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, videoMaxDurationSeconds: Number(e.target.value) }))
+                }
+              />
+            </div>
+            <div>
+              <Label htmlFor="vidConc">Concurrent videos per user</Label>
+              <Input
+                id="vidConc"
+                type="number"
+                min={1}
+                max={5}
+                value={form.videoMaxConcurrent}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, videoMaxConcurrent: Number(e.target.value) }))
+                }
+              />
+            </div>
+            <div>
+              <Label htmlFor="vidQ">Maximum video resolution</Label>
+              <Input
+                id="vidQ"
+                list="video-qualities"
+                value={form.videoMaxQuality}
+                onChange={(e) => setForm((f) => ({ ...f, videoMaxQuality: e.target.value }))}
+              />
+              <datalist id="video-qualities">
+                {["360p", "720p", "1080p"].map((q) => (
+                  <option key={q} value={q} />
+                ))}
+              </datalist>
+            </div>
+            <div>
+              <Label htmlFor="imgDl">Image downloads</Label>
+              <Input
+                id="imgDl"
+                list="download-modes"
+                value={form.imageDownload}
+                onChange={(e) => setForm((f) => ({ ...f, imageDownload: e.target.value }))}
+              />
+            </div>
+            <div>
+              <Label htmlFor="vidDl">Video downloads</Label>
+              <Input
+                id="vidDl"
+                list="download-modes"
+                value={form.videoDownload}
+                onChange={(e) => setForm((f) => ({ ...f, videoDownload: e.target.value }))}
+              />
+              <datalist id="download-modes">
+                {["all_users", "admin_only", "disabled"].map((m) => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
+            </div>
+            <div className="sm:col-span-2">
+              <Button onClick={save} disabled={saving}>
+                {saving ? "Saving…" : "Save media settings"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="surface-panel p-6">
+        <h2 className="text-base font-semibold">Media analytics</h2>
+        {stats.isLoading ? (
+          <Skeleton className="mt-4 h-24 w-full" />
+        ) : (
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <Stat label="Images generated" value={stats.data?.images ?? 0} />
+            <Stat label="Videos requested" value={stats.data?.videosRequested ?? 0} />
+            <Stat label="Videos completed" value={stats.data?.videosCompleted ?? 0} />
+            <Stat label="Videos failed" value={stats.data?.videosFailed ?? 0} />
+            <Stat label="Active video jobs" value={stats.data?.activeJobs ?? 0} />
+            <Stat label="Average video length" value={`${stats.data?.averageVideoSeconds ?? 0}s`} />
+          </div>
+        )}
+      </section>
+    </>
   );
 }
 
