@@ -94,6 +94,17 @@ function ResearchPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [renameTarget, setRenameTarget] = useState<{ id: string; title: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [mode, setMode] = useState<"chat" | "image" | "video">("chat");
+  const [imageRatio, setImageRatio] = useState("1:1");
+  const [imageQuality, setImageQuality] = useState("low");
+  const [imageCount, setImageCount] = useState(1);
+  const [videoSeconds, setVideoSeconds] = useState(8);
+  const [videoQuality, setVideoQuality] = useState("720p");
+  const [videoAspect, setVideoAspect] = useState("16:9");
+  const [mediaStatus, setMediaStatus] = useState<string | null>(null);
+  const [videoJob, setVideoJob] = useState<{ id: string; progress: number; status: string } | null>(
+    null,
+  );
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -103,6 +114,8 @@ function ResearchPage() {
   const renameFn = useServerFn(renameConversation);
   const deleteFn = useServerFn(deleteConversation);
   const statusFn = useServerFn(getAiStatus);
+  const capsFn = useServerFn(getMediaCapabilities);
+  const cancelJobFn = useServerFn(cancelVideoJob);
 
   const conversations = useQuery({
     queryKey: ["ai-conversations"],
@@ -110,6 +123,8 @@ function ResearchPage() {
   });
 
   const status = useQuery({ queryKey: ["ai-status"], queryFn: () => statusFn({}) });
+  const caps = useQuery({ queryKey: ["ai-media-caps"], queryFn: () => capsFn({}) });
+
 
   const thread = useQuery({
     queryKey: ["ai-thread", activeId],
