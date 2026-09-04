@@ -464,15 +464,43 @@ function ResearchPage() {
           {pendingUser && <Bubble role="user" content={pendingUser} />}
           {streaming && <Bubble role="assistant" content={streaming} />}
           {isGenerating && !streaming && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span>LEVELUP AI is thinking</span>
-              <span className="flex gap-1">
-                <Dot delay="0ms" />
-                <Dot delay="150ms" />
-                <Dot delay="300ms" />
-              </span>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span>{mediaStatus ?? "LEVELUP AI is thinking"}</span>
+                <span className="flex gap-1">
+                  <Dot delay="0ms" />
+                  <Dot delay="150ms" />
+                  <Dot delay="300ms" />
+                </span>
+              </div>
+              {videoJob && !["completed", "failed", "cancelled"].includes(videoJob.status) && (
+                <div className="max-w-sm space-y-2">
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-accent transition-all"
+                      style={{ width: `${videoJob.progress}%` }}
+                    />
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs"
+                    onClick={async () => {
+                      try {
+                        await cancelJobFn({ data: { jobId: videoJob.id } });
+                        setVideoJob({ ...videoJob, status: "cancelled" });
+                      } catch {
+                        toast.error("Could not cancel this video.");
+                      }
+                    }}
+                  >
+                    Cancel video
+                  </Button>
+                </div>
+              )}
             </div>
           )}
+
           {!isGenerating && lastIsAssistant && (
             <div className="flex justify-start">
               <Button variant="ghost" size="sm" onClick={regenerate} className="text-xs">
