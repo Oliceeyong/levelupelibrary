@@ -22,6 +22,7 @@ import { Route as AuthenticatedResearchRouteImport } from './routes/_authenticat
 import { Route as ApiAiChatRouteImport } from './routes/api/ai-chat'
 import { Route as ApiAiImageRouteImport } from './routes/api/ai-image'
 import { Route as ApiAiVideoRouteImport } from './routes/api/ai-video'
+import { Route as ApiAiVideoStatusRouteImport } from './routes/api/ai-video-status'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminAiRouteImport } from './routes/_authenticated/admin/ai'
 import { Route as AuthenticatedAdminRequestsRouteImport } from './routes/_authenticated/admin/requests'
@@ -94,6 +95,11 @@ const ApiAiVideoRoute = ApiAiVideoRouteImport.update({
   path: '/api/ai-video',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiVideoStatusRoute = ApiAiVideoStatusRouteImport.update({
+  id: '/api/ai-video-status',
+  path: '/api/ai-video-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-image': typeof ApiAiImageRoute
   '/api/ai-video': typeof ApiAiVideoRoute
+  '/api/ai-video-status': typeof ApiAiVideoStatusRoute
   '/admin/ai': typeof AuthenticatedAdminAiRoute
   '/admin/requests': typeof AuthenticatedAdminRequestsRoute
   '/admin/resources': typeof AuthenticatedAdminResourcesRoute
@@ -166,6 +173,7 @@ export interface FileRoutesByTo {
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-image': typeof ApiAiImageRoute
   '/api/ai-video': typeof ApiAiVideoRoute
+  '/api/ai-video-status': typeof ApiAiVideoStatusRoute
   '/admin/ai': typeof AuthenticatedAdminAiRoute
   '/admin/requests': typeof AuthenticatedAdminRequestsRoute
   '/admin/resources': typeof AuthenticatedAdminResourcesRoute
@@ -189,6 +197,7 @@ export interface FileRoutesById {
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-image': typeof ApiAiImageRoute
   '/api/ai-video': typeof ApiAiVideoRoute
+  '/api/ai-video-status': typeof ApiAiVideoStatusRoute
   '/_authenticated/admin/ai': typeof AuthenticatedAdminAiRoute
   '/_authenticated/admin/requests': typeof AuthenticatedAdminRequestsRoute
   '/_authenticated/admin/resources': typeof AuthenticatedAdminResourcesRoute
@@ -212,6 +221,7 @@ export interface FileRouteTypes {
     | '/api/ai-chat'
     | '/api/ai-image'
     | '/api/ai-video'
+    | '/api/ai-video-status'
     | '/admin/ai'
     | '/admin/requests'
     | '/admin/resources'
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/api/ai-chat'
     | '/api/ai-image'
     | '/api/ai-video'
+    | '/api/ai-video-status'
     | '/admin/ai'
     | '/admin/requests'
     | '/admin/resources'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/api/ai-chat'
     | '/api/ai-image'
     | '/api/ai-video'
+    | '/api/ai-video-status'
     | '/_authenticated/admin/ai'
     | '/_authenticated/admin/requests'
     | '/_authenticated/admin/resources'
@@ -271,6 +283,7 @@ export interface RootRouteChildren {
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiImageRoute: typeof ApiAiImageRoute
   ApiAiVideoRoute: typeof ApiAiVideoRoute
+  ApiAiVideoStatusRoute: typeof ApiAiVideoStatusRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -364,6 +377,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ai-video'
       fullPath: '/api/ai-video'
       preLoaderRoute: typeof ApiAiVideoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-video-status': {
+      id: '/api/ai-video-status'
+      path: '/api/ai-video-status'
+      fullPath: '/api/ai-video-status'
+      preLoaderRoute: typeof ApiAiVideoStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
@@ -483,6 +503,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiImageRoute: ApiAiImageRoute,
   ApiAiVideoRoute: ApiAiVideoRoute,
+  ApiAiVideoStatusRoute: ApiAiVideoStatusRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
