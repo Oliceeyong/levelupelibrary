@@ -55,32 +55,47 @@ export const getMediaCapabilities = createServerFn({ method: "GET" })
     };
   });
 
+type MediaRow = {
+  id: string;
+  kind: string;
+  prompt: string;
+  status: string;
+  aspect_ratio: string | null;
+  quality: string | null;
+  duration_seconds: number | null;
+  conversation_id: string | null;
+  created_at: string;
+  storage_bucket: string | null;
+  storage_path: string | null;
+};
+
 async function toItem(
   admin: { storage: { from: (b: string) => { createSignedUrl: (p: string, e: number) => Promise<{ data: { signedUrl: string } | null }> } } },
-  row: Record<string, unknown>,
+  row: MediaRow,
   canDownload: (kind: string) => boolean,
 ): Promise<MediaItem> {
   let url: string | null = null;
   if (row.storage_bucket && row.storage_path) {
     const { data } = await admin.storage
-      .from(String(row.storage_bucket))
-      .createSignedUrl(String(row.storage_path), 3600);
+      .from(row.storage_bucket)
+      .createSignedUrl(row.storage_path, 3600);
     url = data?.signedUrl ?? null;
   }
   return {
-    id: String(row.id),
+    id: row.id,
     kind: row.kind as "image" | "video",
-    prompt: String(row.prompt),
-    status: String(row.status),
-    aspect_ratio: (row.aspect_ratio as string) ?? null,
-    quality: (row.quality as string) ?? null,
-    duration_seconds: (row.duration_seconds as number) ?? null,
-    conversation_id: (row.conversation_id as string) ?? null,
-    created_at: String(row.created_at),
+    prompt: row.prompt,
+    status: row.status,
+    aspect_ratio: row.aspect_ratio ?? null,
+    quality: row.quality ?? null,
+    duration_seconds: row.duration_seconds ?? null,
+    conversation_id: row.conversation_id ?? null,
+    created_at: row.created_at,
     url,
-    canDownload: canDownload(String(row.kind)),
+    canDownload: canDownload(row.kind),
   };
 }
+
 
 /** Fetches the caller's own generations by id, with fresh signed URLs. */
 export const getMediaByIds = createServerFn({ method: "POST" })
