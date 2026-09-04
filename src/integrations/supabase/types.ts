@@ -84,6 +84,80 @@ export type Database = {
           },
         ]
       }
+      ai_media_generations: {
+        Row: {
+          aspect_ratio: string | null
+          completed_at: string | null
+          conversation_id: string | null
+          created_at: string
+          duration_seconds: number | null
+          error_message: string | null
+          id: string
+          job_id: string | null
+          kind: string
+          metadata: Json
+          model: string | null
+          prompt: string
+          provider: string | null
+          quality: string | null
+          status: string
+          storage_bucket: string | null
+          storage_path: string | null
+          thumbnail_path: string | null
+          user_id: string
+        }
+        Insert: {
+          aspect_ratio?: string | null
+          completed_at?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          duration_seconds?: number | null
+          error_message?: string | null
+          id?: string
+          job_id?: string | null
+          kind: string
+          metadata?: Json
+          model?: string | null
+          prompt: string
+          provider?: string | null
+          quality?: string | null
+          status?: string
+          storage_bucket?: string | null
+          storage_path?: string | null
+          thumbnail_path?: string | null
+          user_id: string
+        }
+        Update: {
+          aspect_ratio?: string | null
+          completed_at?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          duration_seconds?: number | null
+          error_message?: string | null
+          id?: string
+          job_id?: string | null
+          kind?: string
+          metadata?: Json
+          model?: string | null
+          prompt?: string
+          provider?: string | null
+          quality?: string | null
+          status?: string
+          storage_bucket?: string | null
+          storage_path?: string | null
+          thumbnail_path?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_media_generations_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_messages: {
         Row: {
           content: string
@@ -628,6 +702,142 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      video_generation_jobs: {
+        Row: {
+          actual_duration_seconds: number | null
+          aspect_ratio: string
+          completed_at: string | null
+          conversation_id: string | null
+          created_at: string
+          error_message: string | null
+          id: string
+          model: string | null
+          output_path: string | null
+          progress: number
+          prompt: string
+          provider: string | null
+          provider_job_id: string | null
+          quality: string
+          requested_duration_seconds: number
+          scene_count: number
+          script: string | null
+          status: string
+          storyboard: Json | null
+          style: string | null
+          thumbnail_path: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          actual_duration_seconds?: number | null
+          aspect_ratio?: string
+          completed_at?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          model?: string | null
+          output_path?: string | null
+          progress?: number
+          prompt: string
+          provider?: string | null
+          provider_job_id?: string | null
+          quality?: string
+          requested_duration_seconds: number
+          scene_count?: number
+          script?: string | null
+          status?: string
+          storyboard?: Json | null
+          style?: string | null
+          thumbnail_path?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          actual_duration_seconds?: number | null
+          aspect_ratio?: string
+          completed_at?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          model?: string | null
+          output_path?: string | null
+          progress?: number
+          prompt?: string
+          provider?: string | null
+          provider_job_id?: string | null
+          quality?: string
+          requested_duration_seconds?: number
+          scene_count?: number
+          script?: string | null
+          status?: string
+          storyboard?: Json | null
+          style?: string | null
+          thumbnail_path?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_generation_jobs_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      video_generation_segments: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          duration_seconds: number
+          error_message: string | null
+          id: string
+          job_id: string
+          output_path: string | null
+          prompt: string
+          provider_job_id: string | null
+          scene_number: number
+          status: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          duration_seconds: number
+          error_message?: string | null
+          id?: string
+          job_id: string
+          output_path?: string | null
+          prompt: string
+          provider_job_id?: string | null
+          scene_number: number
+          status?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          duration_seconds?: number
+          error_message?: string | null
+          id?: string
+          job_id?: string
+          output_path?: string | null
+          prompt?: string
+          provider_job_id?: string | null
+          scene_number?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_generation_segments_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "video_generation_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

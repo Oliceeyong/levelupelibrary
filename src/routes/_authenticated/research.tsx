@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
   Copy,
+  Image as ImageIcon,
   MessageSquare,
   Pencil,
   Plus,
@@ -13,6 +14,7 @@ import {
   Sparkles,
   Square,
   Trash2,
+  Video,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +26,9 @@ import {
   listConversations,
   renameConversation,
 } from "@/lib/ai.functions";
-import { Markdown } from "@/components/ai/Markdown";
+import { cancelVideoJob, getMediaCapabilities } from "@/lib/media.functions";
+import { MediaMessage } from "@/components/ai/MediaMessage";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -89,6 +93,17 @@ function ResearchPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [renameTarget, setRenameTarget] = useState<{ id: string; title: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [mode, setMode] = useState<"chat" | "image" | "video">("chat");
+  const [imageRatio, setImageRatio] = useState("1:1");
+  const [imageQuality, setImageQuality] = useState("low");
+  const [imageCount, setImageCount] = useState(1);
+  const [videoSeconds, setVideoSeconds] = useState(8);
+  const [videoQuality, setVideoQuality] = useState("720p");
+  const [videoAspect, setVideoAspect] = useState("16:9");
+  const [mediaStatus, setMediaStatus] = useState<string | null>(null);
+  const [videoJob, setVideoJob] = useState<{ id: string; progress: number; status: string } | null>(
+    null,
+  );
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -98,6 +113,8 @@ function ResearchPage() {
   const renameFn = useServerFn(renameConversation);
   const deleteFn = useServerFn(deleteConversation);
   const statusFn = useServerFn(getAiStatus);
+  const capsFn = useServerFn(getMediaCapabilities);
+  const cancelJobFn = useServerFn(cancelVideoJob);
 
   const conversations = useQuery({
     queryKey: ["ai-conversations"],
@@ -105,6 +122,8 @@ function ResearchPage() {
   });
 
   const status = useQuery({ queryKey: ["ai-status"], queryFn: () => statusFn({}) });
+  const caps = useQuery({ queryKey: ["ai-media-caps"], queryFn: () => capsFn({}) });
+
 
   const thread = useQuery({
     queryKey: ["ai-thread", activeId],
@@ -198,6 +217,160 @@ function ResearchPage() {
     [queryClient],
   );
 
+  const authHeaders = useCallback(async () => {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error("Your session expired. Please sign in again.");
+    return { "content-type": "application/json", Authorization: `Bearer ${token}` };
+  }, []);
+
+  const runImage = useCallback(
+    async (conversationId: string, prompt: string) => {
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setIsGenerating(true);
+      setMediaStatus("Preparing your image…");
+      try {
+        const res = await fetch("/api/ai-image", {
+          method: "POST",
+          headers: await authHeaders(),
+          body: JSON.stringify({
+            conversation_id: conversationId,
+            prompt,
+            aspect_ratio: imageRatio,
+            quality: imageQuality,
+            count: imageCount,
+          }),
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) {
+          const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(payload?.error ?? "Image generation is temporarily unavailable.");
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let failed: string | null = null;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() ?? "";
+          for (const frame of frames) {
+            const line = frame.split("\n").find((l) => l.startsWith("data:"));
+            if (!line) continue;
+            try {
+              const evt = JSON.parse(line.slice(5).trim()) as {
+                type: string;
+                message?: string;
+              };
+              if (evt.type === "status") setMediaStatus(evt.message ?? null);
+              else if (evt.type === "error") failed = evt.message ?? "Image generation failed.";
+            } catch {
+              /* ignore partial frame */
+            }
+          }
+        }
+        if (failed) throw new Error(failed);
+      } catch (error) {
+        const err = error as Error;
+        if (err.name !== "AbortError") toast.error(err.message || "Image generation failed.");
+      } finally {
+        abortRef.current = null;
+        setIsGenerating(false);
+        setPendingUser(null);
+        setMediaStatus(null);
+        await queryClient.invalidateQueries({ queryKey: ["ai-thread", conversationId] });
+        queryClient.invalidateQueries({ queryKey: ["ai-conversations"] });
+      }
+    },
+    [authHeaders, imageCount, imageQuality, imageRatio, queryClient],
+  );
+
+  const startVideo = useCallback(
+    async (conversationId: string, prompt: string) => {
+      setIsGenerating(true);
+      setMediaStatus("Planning your video…");
+      try {
+        const res = await fetch("/api/ai-video", {
+          method: "POST",
+          headers: await authHeaders(),
+          body: JSON.stringify({
+            conversation_id: conversationId,
+            prompt,
+            duration_seconds: videoSeconds,
+            aspect_ratio: videoAspect,
+            quality: videoQuality,
+          }),
+        });
+        const payload = (await res.json().catch(() => null)) as
+          | { job_id?: string; error?: string }
+          | null;
+        if (!res.ok || !payload?.job_id) {
+          throw new Error(payload?.error ?? "Video generation is temporarily unavailable.");
+        }
+        setVideoJob({ id: payload.job_id, progress: 5, status: "queued" });
+        await queryClient.invalidateQueries({ queryKey: ["ai-thread", conversationId] });
+      } catch (error) {
+        toast.error((error as Error).message || "Video generation failed.");
+        setIsGenerating(false);
+        setMediaStatus(null);
+        setPendingUser(null);
+      }
+    },
+    [authHeaders, queryClient, videoAspect, videoQuality, videoSeconds],
+  );
+
+  // Drives the video job forward: each poll advances one step server-side.
+  useEffect(() => {
+    if (!videoJob || ["completed", "failed", "cancelled"].includes(videoJob.status)) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/ai-video-status", {
+          method: "POST",
+          headers: await authHeaders(),
+          body: JSON.stringify({ job_id: videoJob.id }),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          status?: string;
+          progress?: number;
+          error_message?: string;
+        } | null;
+        if (cancelled || !data?.status) return;
+        setVideoJob({
+          id: videoJob.id,
+          progress: data.progress ?? videoJob.progress,
+          status: data.status,
+        });
+        setMediaStatus(
+          data.status === "completed"
+            ? null
+            : `Creating your video — ${data.status} (${data.progress ?? 0}%)`,
+        );
+        if (["completed", "failed", "cancelled"].includes(data.status)) {
+          setIsGenerating(false);
+          setPendingUser(null);
+          setMediaStatus(null);
+          if (data.status === "failed") {
+            toast.error(data.error_message || "Video generation failed.");
+          }
+          if (activeId) {
+            await queryClient.invalidateQueries({ queryKey: ["ai-thread", activeId] });
+          }
+          queryClient.invalidateQueries({ queryKey: ["ai-conversations"] });
+        }
+      } catch {
+        /* transient — the next poll retries */
+      }
+    }, 4000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [videoJob, authHeaders, activeId, queryClient]);
+
   async function submit(text?: string) {
     const value = (text ?? input).trim();
     if (!value || isGenerating) return;
@@ -215,8 +388,11 @@ function ResearchPage() {
         return;
       }
     }
-    await run(id, value);
+    if (mode === "image") await runImage(id, value);
+    else if (mode === "video") await startVideo(id, value);
+    else await run(id, value);
   }
+
 
   async function newChat() {
     if (isGenerating) abortRef.current?.abort();
@@ -287,15 +463,43 @@ function ResearchPage() {
           {pendingUser && <Bubble role="user" content={pendingUser} />}
           {streaming && <Bubble role="assistant" content={streaming} />}
           {isGenerating && !streaming && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span>LEVELUP AI is thinking</span>
-              <span className="flex gap-1">
-                <Dot delay="0ms" />
-                <Dot delay="150ms" />
-                <Dot delay="300ms" />
-              </span>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span>{mediaStatus ?? "LEVELUP AI is thinking"}</span>
+                <span className="flex gap-1">
+                  <Dot delay="0ms" />
+                  <Dot delay="150ms" />
+                  <Dot delay="300ms" />
+                </span>
+              </div>
+              {videoJob && !["completed", "failed", "cancelled"].includes(videoJob.status) && (
+                <div className="max-w-sm space-y-2">
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-accent transition-all"
+                      style={{ width: `${videoJob.progress}%` }}
+                    />
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs"
+                    onClick={async () => {
+                      try {
+                        await cancelJobFn({ data: { jobId: videoJob.id } });
+                        setVideoJob({ ...videoJob, status: "cancelled" });
+                      } catch {
+                        toast.error("Could not cancel this video.");
+                      }
+                    }}
+                  >
+                    Cancel video
+                  </Button>
+                </div>
+              )}
             </div>
           )}
+
           {!isGenerating && lastIsAssistant && (
             <div className="flex justify-start">
               <Button variant="ghost" size="sm" onClick={regenerate} className="text-xs">
@@ -312,21 +516,96 @@ function ResearchPage() {
               LEVELUP AI is temporarily unavailable.
             </p>
           ) : (
-            <div className="flex items-end gap-2">
-              <Textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    void submit();
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <ModeTab active={mode === "chat"} onClick={() => setMode("chat")}>
+                  <Sparkles className="h-3.5 w-3.5" /> Chat
+                </ModeTab>
+                {caps.data?.image.enabled && (
+                  <ModeTab active={mode === "image"} onClick={() => setMode("image")}>
+                    <ImageIcon className="h-3.5 w-3.5" /> Image
+                  </ModeTab>
+                )}
+                {caps.data?.video.enabled && (
+                  <ModeTab active={mode === "video"} onClick={() => setMode("video")}>
+                    <Video className="h-3.5 w-3.5" /> Video
+                  </ModeTab>
+                )}
+
+                {mode === "image" && caps.data && (
+                  <>
+                    <Picker
+                      label="Ratio"
+                      value={imageRatio}
+                      onChange={setImageRatio}
+                      options={caps.data.image.aspectRatios}
+                    />
+                    <Picker
+                      label="Quality"
+                      value={imageQuality}
+                      onChange={setImageQuality}
+                      options={[...caps.data.image.qualities]}
+                    />
+                    <Picker
+                      label="Count"
+                      value={String(imageCount)}
+                      onChange={(v) => setImageCount(Number(v))}
+                      options={Array.from({ length: caps.data.image.maxPerRequest }, (_, i) =>
+                        String(i + 1),
+                      )}
+                    />
+                  </>
+                )}
+                {mode === "video" && caps.data && (
+                  <>
+                    <Picker
+                      label="Seconds"
+                      value={String(videoSeconds)}
+                      onChange={(v) => setVideoSeconds(Number(v))}
+                      options={[4, 8, 16, 24, 32, 40]
+                        .filter((s) => s <= caps.data!.video.maxDurationSeconds)
+                        .map(String)}
+                    />
+                    <Picker
+                      label="Ratio"
+                      value={videoAspect}
+                      onChange={setVideoAspect}
+                      options={caps.data.video.aspectRatios}
+                    />
+                    <Picker
+                      label="Quality"
+                      value={videoQuality}
+                      onChange={setVideoQuality}
+                      options={[...caps.data.video.resolutions]}
+                    />
+                    <span className="text-[0.7rem] text-muted-foreground">
+                      Max {caps.data.video.maxDurationSeconds}s per video
+                    </span>
+                  </>
+                )}
+              </div>
+              <div className="flex items-end gap-2">
+                <Textarea
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void submit();
+                    }
+                  }}
+                  rows={2}
+                  maxLength={6000}
+                  placeholder={
+                    mode === "image"
+                      ? "Describe the image you want…"
+                      : mode === "video"
+                        ? "Describe the video scene you want…"
+                        : "Ask a research question…"
                   }
-                }}
-                rows={2}
-                maxLength={6000}
-                placeholder="Ask a research question…"
-                className="max-h-40 resize-none"
-              />
+                  className="max-h-40 resize-none"
+                />
+
               {isGenerating ? (
                 <Button
                   onClick={() => abortRef.current?.abort()}
@@ -346,8 +625,10 @@ function ResearchPage() {
                   <Send className="h-4 w-4" />
                 </Button>
               )}
+              </div>
             </div>
           )}
+
         </div>
       </section>
 
@@ -419,6 +700,61 @@ function ResearchPage() {
     </div>
   );
 }
+
+function ModeTab({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition",
+        active
+          ? "border-transparent bg-primary text-primary-foreground"
+          : "border-border text-muted-foreground hover:bg-muted",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Picker({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: string[];
+}) {
+  return (
+    <label className="inline-flex items-center gap-1 text-[0.7rem] text-muted-foreground">
+      {label}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground"
+      >
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 
 function Dot({ delay }: { delay: string }) {
   return (
@@ -530,7 +866,7 @@ function Bubble({ role, content }: { role: string; content: string }) {
               : "bg-muted text-foreground",
           )}
         >
-          {isUser ? content : <Markdown content={content} />}
+          {isUser ? content : <MediaMessage content={content} />}
         </div>
         {!isUser && (
           <button
