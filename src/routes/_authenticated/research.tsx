@@ -517,21 +517,96 @@ function ResearchPage() {
               LEVELUP AI is temporarily unavailable.
             </p>
           ) : (
-            <div className="flex items-end gap-2">
-              <Textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    void submit();
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <ModeTab active={mode === "chat"} onClick={() => setMode("chat")}>
+                  <Sparkles className="h-3.5 w-3.5" /> Chat
+                </ModeTab>
+                {caps.data?.image.enabled && (
+                  <ModeTab active={mode === "image"} onClick={() => setMode("image")}>
+                    <ImageIcon className="h-3.5 w-3.5" /> Image
+                  </ModeTab>
+                )}
+                {caps.data?.video.enabled && (
+                  <ModeTab active={mode === "video"} onClick={() => setMode("video")}>
+                    <Video className="h-3.5 w-3.5" /> Video
+                  </ModeTab>
+                )}
+
+                {mode === "image" && caps.data && (
+                  <>
+                    <Picker
+                      label="Ratio"
+                      value={imageRatio}
+                      onChange={setImageRatio}
+                      options={caps.data.image.aspectRatios}
+                    />
+                    <Picker
+                      label="Quality"
+                      value={imageQuality}
+                      onChange={setImageQuality}
+                      options={[...caps.data.image.qualities]}
+                    />
+                    <Picker
+                      label="Count"
+                      value={String(imageCount)}
+                      onChange={(v) => setImageCount(Number(v))}
+                      options={Array.from({ length: caps.data.image.maxPerRequest }, (_, i) =>
+                        String(i + 1),
+                      )}
+                    />
+                  </>
+                )}
+                {mode === "video" && caps.data && (
+                  <>
+                    <Picker
+                      label="Seconds"
+                      value={String(videoSeconds)}
+                      onChange={(v) => setVideoSeconds(Number(v))}
+                      options={[4, 8, 16, 24, 32, 40]
+                        .filter((s) => s <= caps.data!.video.maxDurationSeconds)
+                        .map(String)}
+                    />
+                    <Picker
+                      label="Ratio"
+                      value={videoAspect}
+                      onChange={setVideoAspect}
+                      options={caps.data.video.aspectRatios}
+                    />
+                    <Picker
+                      label="Quality"
+                      value={videoQuality}
+                      onChange={setVideoQuality}
+                      options={[...caps.data.video.resolutions]}
+                    />
+                    <span className="text-[0.7rem] text-muted-foreground">
+                      Max {caps.data.video.maxDurationSeconds}s per video
+                    </span>
+                  </>
+                )}
+              </div>
+              <div className="flex items-end gap-2">
+                <Textarea
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void submit();
+                    }
+                  }}
+                  rows={2}
+                  maxLength={6000}
+                  placeholder={
+                    mode === "image"
+                      ? "Describe the image you want…"
+                      : mode === "video"
+                        ? "Describe the video scene you want…"
+                        : "Ask a research question…"
                   }
-                }}
-                rows={2}
-                maxLength={6000}
-                placeholder="Ask a research question…"
-                className="max-h-40 resize-none"
-              />
+                  className="max-h-40 resize-none"
+                />
+
               {isGenerating ? (
                 <Button
                   onClick={() => abortRef.current?.abort()}
