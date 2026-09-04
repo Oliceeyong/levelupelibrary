@@ -9,7 +9,7 @@ const TOKEN = /::media:([0-9a-f-]{36})::/gi;
 
 /** Renders an assistant message, expanding ::media:<id>:: tokens into real media cards. */
 export function MediaMessage({ content }: { content: string }) {
-  const ids = [...content.matchAll(TOKEN)].map((m) => m[1]);
+  const ids = [...content.matchAll(TOKEN)].map((m) => m[1] ?? "").filter(Boolean);
   const text = content.replace(TOKEN, "").trim();
   const fetchMedia = useServerFn(getMediaByIds);
 
