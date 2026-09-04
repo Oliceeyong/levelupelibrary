@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
   Copy,
@@ -709,7 +709,7 @@ function ModeTab({
 }: {
   active: boolean;
   onClick: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <button
@@ -867,7 +867,7 @@ function Bubble({ role, content }: { role: string; content: string }) {
               : "bg-muted text-foreground",
           )}
         >
-          {isUser ? content : <Markdown content={content} />}
+          {isUser ? content : <MediaMessage content={content} />}
         </div>
         {!isUser && (
           <button
