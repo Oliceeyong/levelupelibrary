@@ -27,7 +27,6 @@ import {
   renameConversation,
 } from "@/lib/ai.functions";
 import { cancelVideoJob, getMediaCapabilities } from "@/lib/media.functions";
-import { Markdown } from "@/components/ai/Markdown";
 import { MediaMessage } from "@/components/ai/MediaMessage";
 
 import { Button } from "@/components/ui/button";
