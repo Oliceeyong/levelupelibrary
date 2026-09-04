@@ -218,6 +218,160 @@ function ResearchPage() {
     [queryClient],
   );
 
+  const authHeaders = useCallback(async () => {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error("Your session expired. Please sign in again.");
+    return { "content-type": "application/json", Authorization: `Bearer ${token}` };
+  }, []);
+
+  const runImage = useCallback(
+    async (conversationId: string, prompt: string) => {
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setIsGenerating(true);
+      setMediaStatus("Preparing your image…");
+      try {
+        const res = await fetch("/api/ai-image", {
+          method: "POST",
+          headers: await authHeaders(),
+          body: JSON.stringify({
+            conversation_id: conversationId,
+            prompt,
+            aspect_ratio: imageRatio,
+            quality: imageQuality,
+            count: imageCount,
+          }),
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) {
+          const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(payload?.error ?? "Image generation is temporarily unavailable.");
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let failed: string | null = null;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() ?? "";
+          for (const frame of frames) {
+            const line = frame.split("\n").find((l) => l.startsWith("data:"));
+            if (!line) continue;
+            try {
+              const evt = JSON.parse(line.slice(5).trim()) as {
+                type: string;
+                message?: string;
+              };
+              if (evt.type === "status") setMediaStatus(evt.message ?? null);
+              else if (evt.type === "error") failed = evt.message ?? "Image generation failed.";
+            } catch {
+              /* ignore partial frame */
+            }
+          }
+        }
+        if (failed) throw new Error(failed);
+      } catch (error) {
+        const err = error as Error;
+        if (err.name !== "AbortError") toast.error(err.message || "Image generation failed.");
+      } finally {
+        abortRef.current = null;
+        setIsGenerating(false);
+        setPendingUser(null);
+        setMediaStatus(null);
+        await queryClient.invalidateQueries({ queryKey: ["ai-thread", conversationId] });
+        queryClient.invalidateQueries({ queryKey: ["ai-conversations"] });
+      }
+    },
+    [authHeaders, imageCount, imageQuality, imageRatio, queryClient],
+  );
+
+  const startVideo = useCallback(
+    async (conversationId: string, prompt: string) => {
+      setIsGenerating(true);
+      setMediaStatus("Planning your video…");
+      try {
+        const res = await fetch("/api/ai-video", {
+          method: "POST",
+          headers: await authHeaders(),
+          body: JSON.stringify({
+            conversation_id: conversationId,
+            prompt,
+            duration_seconds: videoSeconds,
+            aspect_ratio: videoAspect,
+            quality: videoQuality,
+          }),
+        });
+        const payload = (await res.json().catch(() => null)) as
+          | { job_id?: string; error?: string }
+          | null;
+        if (!res.ok || !payload?.job_id) {
+          throw new Error(payload?.error ?? "Video generation is temporarily unavailable.");
+        }
+        setVideoJob({ id: payload.job_id, progress: 5, status: "queued" });
+        await queryClient.invalidateQueries({ queryKey: ["ai-thread", conversationId] });
+      } catch (error) {
+        toast.error((error as Error).message || "Video generation failed.");
+        setIsGenerating(false);
+        setMediaStatus(null);
+        setPendingUser(null);
+      }
+    },
+    [authHeaders, queryClient, videoAspect, videoQuality, videoSeconds],
+  );
+
+  // Drives the video job forward: each poll advances one step server-side.
+  useEffect(() => {
+    if (!videoJob || ["completed", "failed", "cancelled"].includes(videoJob.status)) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/ai-video-status", {
+          method: "POST",
+          headers: await authHeaders(),
+          body: JSON.stringify({ job_id: videoJob.id }),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          status?: string;
+          progress?: number;
+          error_message?: string;
+        } | null;
+        if (cancelled || !data?.status) return;
+        setVideoJob({
+          id: videoJob.id,
+          progress: data.progress ?? videoJob.progress,
+          status: data.status,
+        });
+        setMediaStatus(
+          data.status === "completed"
+            ? null
+            : `Creating your video — ${data.status} (${data.progress ?? 0}%)`,
+        );
+        if (["completed", "failed", "cancelled"].includes(data.status)) {
+          setIsGenerating(false);
+          setPendingUser(null);
+          setMediaStatus(null);
+          if (data.status === "failed") {
+            toast.error(data.error_message || "Video generation failed.");
+          }
+          if (activeId) {
+            await queryClient.invalidateQueries({ queryKey: ["ai-thread", activeId] });
+          }
+          queryClient.invalidateQueries({ queryKey: ["ai-conversations"] });
+        }
+      } catch {
+        /* transient — the next poll retries */
+      }
+    }, 4000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [videoJob, authHeaders, activeId, queryClient]);
+
   async function submit(text?: string) {
     const value = (text ?? input).trim();
     if (!value || isGenerating) return;
@@ -235,8 +389,11 @@ function ResearchPage() {
         return;
       }
     }
-    await run(id, value);
+    if (mode === "image") await runImage(id, value);
+    else if (mode === "video") await startVideo(id, value);
+    else await run(id, value);
   }
+
 
   async function newChat() {
     if (isGenerating) abortRef.current?.abort();
