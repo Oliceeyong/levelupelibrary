@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
   Copy,
+  Image as ImageIcon,
   MessageSquare,
   Pencil,
   Plus,
@@ -13,6 +14,7 @@ import {
   Sparkles,
   Square,
   Trash2,
+  Video,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +26,10 @@ import {
   listConversations,
   renameConversation,
 } from "@/lib/ai.functions";
+import { cancelVideoJob, getMediaCapabilities } from "@/lib/media.functions";
 import { Markdown } from "@/components/ai/Markdown";
+import { MediaMessage } from "@/components/ai/MediaMessage";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
