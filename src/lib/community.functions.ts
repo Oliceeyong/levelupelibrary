@@ -501,7 +501,18 @@ export const listCommunityMessages = createServerFn({ method: "GET" })
       .eq("community_id", id)
       .order("created_at", { ascending: false })
       .range(from, from + 29);
-    const list = ((rows ?? []) as Array<{ id: string; user_id: string }>).slice().reverse();
+    const list = (
+      (rows ?? []) as Array<{
+        id: string;
+        user_id: string;
+        content: string;
+        parent_id: string | null;
+        is_hidden: boolean;
+        created_at: string;
+      }>
+    )
+      .slice()
+      .reverse();
     const withAuthors = await attachAuthors(context.supabase, list);
     const reactions = await attachReactions(
       context.supabase,
