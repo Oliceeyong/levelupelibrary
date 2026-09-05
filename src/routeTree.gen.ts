@@ -19,6 +19,7 @@ import { Route as AuthenticatedDownloadsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedFavoritesRouteImport } from './routes/_authenticated/favorites'
 import { Route as AuthenticatedForumRouteImport } from './routes/_authenticated/forum'
 import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticated/library'
+import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedResearchRouteImport } from './routes/_authenticated/research'
 import { Route as ApiAiChatRouteImport } from './routes/api/ai-chat'
@@ -82,6 +83,11 @@ const AuthenticatedForumRoute = AuthenticatedForumRouteImport.update({
 const AuthenticatedLibraryRoute = AuthenticatedLibraryRouteImport.update({
   id: '/library',
   path: '/library',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/favorites': typeof AuthenticatedFavoritesRoute
   '/forum': typeof AuthenticatedForumRoute
   '/library': typeof AuthenticatedLibraryRouteWithChildren
+  '/messages': typeof AuthenticatedMessagesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/research': typeof AuthenticatedResearchRoute
   '/api/ai-chat': typeof ApiAiChatRoute
@@ -193,6 +200,7 @@ export interface FileRoutesByTo {
   '/favorites': typeof AuthenticatedFavoritesRoute
   '/forum': typeof AuthenticatedForumRoute
   '/library': typeof AuthenticatedLibraryRouteWithChildren
+  '/messages': typeof AuthenticatedMessagesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/research': typeof AuthenticatedResearchRoute
   '/api/ai-chat': typeof ApiAiChatRoute
@@ -220,6 +228,7 @@ export interface FileRoutesById {
   '/_authenticated/favorites': typeof AuthenticatedFavoritesRoute
   '/_authenticated/forum': typeof AuthenticatedForumRoute
   '/_authenticated/library': typeof AuthenticatedLibraryRouteWithChildren
+  '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/research': typeof AuthenticatedResearchRoute
   '/api/ai-chat': typeof ApiAiChatRoute
@@ -247,6 +256,7 @@ export interface FileRouteTypes {
     | '/favorites'
     | '/forum'
     | '/library'
+    | '/messages'
     | '/profile'
     | '/research'
     | '/api/ai-chat'
@@ -271,6 +281,7 @@ export interface FileRouteTypes {
     | '/favorites'
     | '/forum'
     | '/library'
+    | '/messages'
     | '/profile'
     | '/research'
     | '/api/ai-chat'
@@ -297,6 +308,7 @@ export interface FileRouteTypes {
     | '/_authenticated/favorites'
     | '/_authenticated/forum'
     | '/_authenticated/library'
+    | '/_authenticated/messages'
     | '/_authenticated/profile'
     | '/_authenticated/research'
     | '/api/ai-chat'
@@ -394,6 +406,13 @@ declare module '@tanstack/react-router' {
       path: '/library'
       fullPath: '/library'
       preLoaderRoute: typeof AuthenticatedLibraryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/messages': {
+      id: '/_authenticated/messages'
+      path: '/messages'
+      fullPath: '/messages'
+      preLoaderRoute: typeof AuthenticatedMessagesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/profile': {
@@ -540,6 +559,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedFavoritesRoute: typeof AuthenticatedFavoritesRoute
   AuthenticatedForumRoute: typeof AuthenticatedForumRoute
   AuthenticatedLibraryRoute: typeof AuthenticatedLibraryRouteWithChildren
+  AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedResearchRoute: typeof AuthenticatedResearchRoute
   AuthenticatedCommunityIdRoute: typeof AuthenticatedCommunityIdRoute
@@ -552,6 +572,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFavoritesRoute: AuthenticatedFavoritesRoute,
   AuthenticatedForumRoute: AuthenticatedForumRoute,
   AuthenticatedLibraryRoute: AuthenticatedLibraryRouteWithChildren,
+  AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedResearchRoute: AuthenticatedResearchRoute,
   AuthenticatedCommunityIdRoute: AuthenticatedCommunityIdRoute,
