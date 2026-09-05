@@ -343,7 +343,15 @@ export const getCommunity = createServerFn({ method: "GET" })
       .maybeSingle();
 
     const membership = me as { role: string; is_muted: boolean } | null;
-    let members: Array<Record<string, unknown>> = [];
+    type MemberRow = {
+      id: string;
+      user_id: string;
+      role: string;
+      is_muted: boolean;
+      created_at: string;
+      author: ProfileLite | null;
+    };
+    let members: MemberRow[] = [];
     if (membership) {
       const { data: rows } = await context.supabase
         .from("community_members")
