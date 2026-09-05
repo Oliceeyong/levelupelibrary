@@ -360,7 +360,7 @@ export const getCommunity = createServerFn({ method: "GET" })
         .order("created_at");
       members = await attachAuthors(
         context.supabase,
-        (rows ?? []) as Array<{ user_id: string }>,
+        (rows ?? []) as Array<Omit<MemberRow, "author">>,
       );
     }
     return { community, membership, members, meId: context.userId };
