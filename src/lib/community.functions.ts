@@ -86,7 +86,14 @@ export const listForumPosts = createServerFn({ method: "GET" })
       .select("id, user_id, content, is_hidden, reply_count, created_at")
       .order("created_at", { ascending: false })
       .range(from, from + PAGE - 1);
-    const rows = (posts ?? []) as Array<{ id: string; user_id: string }>;
+    const rows = (posts ?? []) as Array<{
+      id: string;
+      user_id: string;
+      content: string;
+      is_hidden: boolean;
+      reply_count: number;
+      created_at: string;
+    }>;
     const withAuthors = await attachAuthors(context.supabase, rows);
     const reactions = await attachReactions(
       context.supabase,
