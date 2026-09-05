@@ -30,6 +30,7 @@ import { Route as AuthenticatedAdminAiRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedAdminRequestsRouteImport } from './routes/_authenticated/admin/requests'
 import { Route as AuthenticatedAdminResourcesRouteImport } from './routes/_authenticated/admin/resources'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
+import { Route as AuthenticatedCommunityIdRouteImport } from './routes/_authenticated/community.$id'
 import { Route as AuthenticatedLibraryIdRouteImport } from './routes/_authenticated/library.$id'
 import { Route as AuthenticatedAdminResourceAccessIdRouteImport } from './routes/_authenticated/admin/resource-access.$id'
 
@@ -140,6 +141,12 @@ const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AuthenticatedAdminRouteRoute,
 } as any)
+const AuthenticatedCommunityIdRoute =
+  AuthenticatedCommunityIdRouteImport.update({
+    id: '/community/$id',
+    path: '/community/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedLibraryIdRoute = AuthenticatedLibraryIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -172,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/admin/requests': typeof AuthenticatedAdminRequestsRoute
   '/admin/resources': typeof AuthenticatedAdminResourcesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/community/$id': typeof AuthenticatedCommunityIdRoute
   '/library/$id': typeof AuthenticatedLibraryIdRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/admin/resource-access/$id': typeof AuthenticatedAdminResourceAccessIdRoute
@@ -195,6 +203,7 @@ export interface FileRoutesByTo {
   '/admin/requests': typeof AuthenticatedAdminRequestsRoute
   '/admin/resources': typeof AuthenticatedAdminResourcesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/community/$id': typeof AuthenticatedCommunityIdRoute
   '/library/$id': typeof AuthenticatedLibraryIdRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/admin/resource-access/$id': typeof AuthenticatedAdminResourceAccessIdRoute
@@ -221,6 +230,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/requests': typeof AuthenticatedAdminRequestsRoute
   '/_authenticated/admin/resources': typeof AuthenticatedAdminResourcesRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/_authenticated/community/$id': typeof AuthenticatedCommunityIdRoute
   '/_authenticated/library/$id': typeof AuthenticatedLibraryIdRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/admin/resource-access/$id': typeof AuthenticatedAdminResourceAccessIdRoute
@@ -247,6 +257,7 @@ export interface FileRouteTypes {
     | '/admin/requests'
     | '/admin/resources'
     | '/admin/users'
+    | '/community/$id'
     | '/library/$id'
     | '/admin/'
     | '/admin/resource-access/$id'
@@ -270,6 +281,7 @@ export interface FileRouteTypes {
     | '/admin/requests'
     | '/admin/resources'
     | '/admin/users'
+    | '/community/$id'
     | '/library/$id'
     | '/admin'
     | '/admin/resource-access/$id'
@@ -295,6 +307,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/requests'
     | '/_authenticated/admin/resources'
     | '/_authenticated/admin/users'
+    | '/_authenticated/community/$id'
     | '/_authenticated/library/$id'
     | '/_authenticated/admin/'
     | '/_authenticated/admin/resource-access/$id'
@@ -460,6 +473,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/community/$id': {
+      id: '/_authenticated/community/$id'
+      path: '/community/$id'
+      fullPath: '/community/$id'
+      preLoaderRoute: typeof AuthenticatedCommunityIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/library/$id': {
       id: '/_authenticated/library/$id'
       path: '/$id'
@@ -522,6 +542,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLibraryRoute: typeof AuthenticatedLibraryRouteWithChildren
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedResearchRoute: typeof AuthenticatedResearchRoute
+  AuthenticatedCommunityIdRoute: typeof AuthenticatedCommunityIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -533,6 +554,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLibraryRoute: AuthenticatedLibraryRouteWithChildren,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedResearchRoute: AuthenticatedResearchRoute,
+  AuthenticatedCommunityIdRoute: AuthenticatedCommunityIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

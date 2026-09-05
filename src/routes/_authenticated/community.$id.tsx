@@ -297,7 +297,13 @@ function MemberRow({
 
   const update = useMutation({
     mutationFn: (patch: { role?: string; isMuted?: boolean }) =>
-      roleFn({ data: { memberId: member.id, role: patch.role ?? "", isMuted: patch.isMuted } }),
+      roleFn({
+        data: {
+          memberId: member.id,
+          role: patch.role ?? "",
+          ...(patch.isMuted === undefined ? {} : { isMuted: patch.isMuted }),
+        },
+      }),
     onSuccess: refresh,
     onError: (e: Error) => toast.error(e.message),
   });
