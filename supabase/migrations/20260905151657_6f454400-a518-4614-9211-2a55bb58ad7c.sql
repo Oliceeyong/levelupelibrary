@@ -1,0 +1,10 @@
+REVOKE ALL ON FUNCTION public.sync_forum_reply_count() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.sync_community_member_count() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.is_community_member(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.community_role(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.can_manage_community(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.is_dm_participant(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_community_member(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.community_role(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_manage_community(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_dm_participant(uuid, uuid) TO authenticated;
