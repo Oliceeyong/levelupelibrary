@@ -301,7 +301,17 @@ export const listCommunities = createServerFn({ method: "GET" })
         m.role,
       ]),
     );
-    return ((rows ?? []) as Array<{ id: string }>).map((c) => ({
+    type CommunityRow = {
+      id: string;
+      name: string;
+      description: string | null;
+      image_path: string | null;
+      is_private: boolean;
+      owner_id: string;
+      member_count: number;
+      created_at: string;
+    };
+    return ((rows ?? []) as CommunityRow[]).map((c) => ({
       ...c,
       myRole: roleMap.get(c.id) ?? null,
     }));
