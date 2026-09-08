@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as AuthenticatedCommunitiesRouteImport } from './routes/_authenticated/communities'
+import { Route as AuthenticatedCreationsRouteImport } from './routes/_authenticated/creations'
 import { Route as AuthenticatedDownloadsRouteImport } from './routes/_authenticated/downloads'
 import { Route as AuthenticatedFavoritesRouteImport } from './routes/_authenticated/favorites'
 import { Route as AuthenticatedForumRouteImport } from './routes/_authenticated/forum'
@@ -22,6 +23,7 @@ import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedResearchRouteImport } from './routes/_authenticated/research'
+import { Route as AuthenticatedRewardsRouteImport } from './routes/_authenticated/rewards'
 import { Route as ApiAiChatRouteImport } from './routes/api/ai-chat'
 import { Route as ApiAiImageRouteImport } from './routes/api/ai-image'
 import { Route as ApiAiVideoRouteImport } from './routes/api/ai-video'
@@ -32,6 +34,7 @@ import { Route as AuthenticatedAdminRequestsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminResourcesRouteImport } from './routes/_authenticated/admin/resources'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
 import { Route as AuthenticatedCommunityIdRouteImport } from './routes/_authenticated/community.$id'
+import { Route as AuthenticatedJoinCodeRouteImport } from './routes/_authenticated/join.$code'
 import { Route as AuthenticatedLibraryIdRouteImport } from './routes/_authenticated/library.$id'
 import { Route as AuthenticatedAdminResourceAccessIdRouteImport } from './routes/_authenticated/admin/resource-access.$id'
 
@@ -65,6 +68,11 @@ const AuthenticatedCommunitiesRoute =
     path: '/communities',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCreationsRoute = AuthenticatedCreationsRouteImport.update({
+  id: '/creations',
+  path: '/creations',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedDownloadsRoute = AuthenticatedDownloadsRouteImport.update({
   id: '/downloads',
   path: '/downloads',
@@ -98,6 +106,11 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
 const AuthenticatedResearchRoute = AuthenticatedResearchRouteImport.update({
   id: '/research',
   path: '/research',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedRewardsRoute = AuthenticatedRewardsRouteImport.update({
+  id: '/rewards',
+  path: '/rewards',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const ApiAiChatRoute = ApiAiChatRouteImport.update({
@@ -153,6 +166,11 @@ const AuthenticatedCommunityIdRoute =
     path: '/community/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedJoinCodeRoute = AuthenticatedJoinCodeRouteImport.update({
+  id: '/join/$code',
+  path: '/join/$code',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedLibraryIdRoute = AuthenticatedLibraryIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -171,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/communities': typeof AuthenticatedCommunitiesRoute
+  '/creations': typeof AuthenticatedCreationsRoute
   '/downloads': typeof AuthenticatedDownloadsRoute
   '/favorites': typeof AuthenticatedFavoritesRoute
   '/forum': typeof AuthenticatedForumRoute
@@ -178,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/messages': typeof AuthenticatedMessagesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/research': typeof AuthenticatedResearchRoute
+  '/rewards': typeof AuthenticatedRewardsRoute
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-image': typeof ApiAiImageRoute
   '/api/ai-video': typeof ApiAiVideoRoute
@@ -187,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/admin/resources': typeof AuthenticatedAdminResourcesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/community/$id': typeof AuthenticatedCommunityIdRoute
+  '/join/$code': typeof AuthenticatedJoinCodeRoute
   '/library/$id': typeof AuthenticatedLibraryIdRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/admin/resource-access/$id': typeof AuthenticatedAdminResourceAccessIdRoute
@@ -196,6 +217,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/communities': typeof AuthenticatedCommunitiesRoute
+  '/creations': typeof AuthenticatedCreationsRoute
   '/downloads': typeof AuthenticatedDownloadsRoute
   '/favorites': typeof AuthenticatedFavoritesRoute
   '/forum': typeof AuthenticatedForumRoute
@@ -203,6 +225,7 @@ export interface FileRoutesByTo {
   '/messages': typeof AuthenticatedMessagesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/research': typeof AuthenticatedResearchRoute
+  '/rewards': typeof AuthenticatedRewardsRoute
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-image': typeof ApiAiImageRoute
   '/api/ai-video': typeof ApiAiVideoRoute
@@ -212,6 +235,7 @@ export interface FileRoutesByTo {
   '/admin/resources': typeof AuthenticatedAdminResourcesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/community/$id': typeof AuthenticatedCommunityIdRoute
+  '/join/$code': typeof AuthenticatedJoinCodeRoute
   '/library/$id': typeof AuthenticatedLibraryIdRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/admin/resource-access/$id': typeof AuthenticatedAdminResourceAccessIdRoute
@@ -224,6 +248,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/communities': typeof AuthenticatedCommunitiesRoute
+  '/_authenticated/creations': typeof AuthenticatedCreationsRoute
   '/_authenticated/downloads': typeof AuthenticatedDownloadsRoute
   '/_authenticated/favorites': typeof AuthenticatedFavoritesRoute
   '/_authenticated/forum': typeof AuthenticatedForumRoute
@@ -231,6 +256,7 @@ export interface FileRoutesById {
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/research': typeof AuthenticatedResearchRoute
+  '/_authenticated/rewards': typeof AuthenticatedRewardsRoute
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-image': typeof ApiAiImageRoute
   '/api/ai-video': typeof ApiAiVideoRoute
@@ -240,6 +266,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/resources': typeof AuthenticatedAdminResourcesRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/community/$id': typeof AuthenticatedCommunityIdRoute
+  '/_authenticated/join/$code': typeof AuthenticatedJoinCodeRoute
   '/_authenticated/library/$id': typeof AuthenticatedLibraryIdRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/admin/resource-access/$id': typeof AuthenticatedAdminResourceAccessIdRoute
@@ -252,6 +279,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/admin'
     | '/communities'
+    | '/creations'
     | '/downloads'
     | '/favorites'
     | '/forum'
@@ -259,6 +287,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/profile'
     | '/research'
+    | '/rewards'
     | '/api/ai-chat'
     | '/api/ai-image'
     | '/api/ai-video'
@@ -268,6 +297,7 @@ export interface FileRouteTypes {
     | '/admin/resources'
     | '/admin/users'
     | '/community/$id'
+    | '/join/$code'
     | '/library/$id'
     | '/admin/'
     | '/admin/resource-access/$id'
@@ -277,6 +307,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/communities'
+    | '/creations'
     | '/downloads'
     | '/favorites'
     | '/forum'
@@ -284,6 +315,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/profile'
     | '/research'
+    | '/rewards'
     | '/api/ai-chat'
     | '/api/ai-image'
     | '/api/ai-video'
@@ -293,6 +325,7 @@ export interface FileRouteTypes {
     | '/admin/resources'
     | '/admin/users'
     | '/community/$id'
+    | '/join/$code'
     | '/library/$id'
     | '/admin'
     | '/admin/resource-access/$id'
@@ -304,6 +337,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/admin'
     | '/_authenticated/communities'
+    | '/_authenticated/creations'
     | '/_authenticated/downloads'
     | '/_authenticated/favorites'
     | '/_authenticated/forum'
@@ -311,6 +345,7 @@ export interface FileRouteTypes {
     | '/_authenticated/messages'
     | '/_authenticated/profile'
     | '/_authenticated/research'
+    | '/_authenticated/rewards'
     | '/api/ai-chat'
     | '/api/ai-image'
     | '/api/ai-video'
@@ -320,6 +355,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/resources'
     | '/_authenticated/admin/users'
     | '/_authenticated/community/$id'
+    | '/_authenticated/join/$code'
     | '/_authenticated/library/$id'
     | '/_authenticated/admin/'
     | '/_authenticated/admin/resource-access/$id'
@@ -380,6 +416,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCommunitiesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/creations': {
+      id: '/_authenticated/creations'
+      path: '/creations'
+      fullPath: '/creations'
+      preLoaderRoute: typeof AuthenticatedCreationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/downloads': {
       id: '/_authenticated/downloads'
       path: '/downloads'
@@ -427,6 +470,13 @@ declare module '@tanstack/react-router' {
       path: '/research'
       fullPath: '/research'
       preLoaderRoute: typeof AuthenticatedResearchRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/rewards': {
+      id: '/_authenticated/rewards'
+      path: '/rewards'
+      fullPath: '/rewards'
+      preLoaderRoute: typeof AuthenticatedRewardsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/ai-chat': {
@@ -499,6 +549,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCommunityIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/join/$code': {
+      id: '/_authenticated/join/$code'
+      path: '/join/$code'
+      fullPath: '/join/$code'
+      preLoaderRoute: typeof AuthenticatedJoinCodeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/library/$id': {
       id: '/_authenticated/library/$id'
       path: '/$id'
@@ -555,6 +612,7 @@ const AuthenticatedLibraryRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
   AuthenticatedCommunitiesRoute: typeof AuthenticatedCommunitiesRoute
+  AuthenticatedCreationsRoute: typeof AuthenticatedCreationsRoute
   AuthenticatedDownloadsRoute: typeof AuthenticatedDownloadsRoute
   AuthenticatedFavoritesRoute: typeof AuthenticatedFavoritesRoute
   AuthenticatedForumRoute: typeof AuthenticatedForumRoute
@@ -562,12 +620,15 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedResearchRoute: typeof AuthenticatedResearchRoute
+  AuthenticatedRewardsRoute: typeof AuthenticatedRewardsRoute
   AuthenticatedCommunityIdRoute: typeof AuthenticatedCommunityIdRoute
+  AuthenticatedJoinCodeRoute: typeof AuthenticatedJoinCodeRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
   AuthenticatedCommunitiesRoute: AuthenticatedCommunitiesRoute,
+  AuthenticatedCreationsRoute: AuthenticatedCreationsRoute,
   AuthenticatedDownloadsRoute: AuthenticatedDownloadsRoute,
   AuthenticatedFavoritesRoute: AuthenticatedFavoritesRoute,
   AuthenticatedForumRoute: AuthenticatedForumRoute,
@@ -575,7 +636,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedResearchRoute: AuthenticatedResearchRoute,
+  AuthenticatedRewardsRoute: AuthenticatedRewardsRoute,
   AuthenticatedCommunityIdRoute: AuthenticatedCommunityIdRoute,
+  AuthenticatedJoinCodeRoute: AuthenticatedJoinCodeRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

@@ -1,10 +1,15 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Download, Heart, Lock } from "lucide-react";
+import { ArrowLeft, Download, Eye, Heart, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { getResource, toggleFavorite } from "@/lib/library.functions";
-import { requestSignedDownload, requestDownloadAccess } from "@/lib/downloads.functions";
+import {
+  requestSignedDownload,
+  requestDownloadAccess,
+  getResourceViewUrl,
+} from "@/lib/downloads.functions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -103,7 +108,56 @@ function ResourcePage() {
             {isFavorite ? "Saved" : "Save"}
           </Button>
         </div>
+
+        <ResourceViewer id={id} kind={resource.resource_type as string} />
       </div>
     </div>
   );
 }
+
+function ResourceViewer({ id, kind }: { id: string; kind: string }) {
+  const viewFn = useServerFn(getResourceViewUrl);
+  const [open, setOpen] = useState(false);
+  const { data, isLoading } = useQuery({
+    queryKey: ["resource-view", id],
+    queryFn: () => viewFn({ data: { resourceId: id } }),
+    enabled: open,
+    staleTime: 10 * 60 * 1000,
+  });
+
+  return (
+    <section className="mt-8 border-t border-border pt-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-sm font-semibold">Read or watch here</h2>
+        <Button size="sm" variant="secondary" onClick={() => setOpen((v) => !v)}>
+          <Eye className="mr-2 h-4 w-4" /> {open ? "Hide" : "Open"}
+        </Button>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Viewing is open to every active member. Saving a copy still needs download permission.
+      </p>
+      {open && (
+        <div className="mt-4">
+          {isLoading && <Skeleton className="h-72 w-full rounded-lg" />}
+          {data?.url && kind === "video" && (
+            <video src={data.url} controls controlsList="nodownload" className="w-full rounded-lg" />
+          )}
+          {data?.url && kind === "image" && (
+            <img src={data.url} alt="" className="w-full rounded-lg" loading="lazy" />
+          )}
+          {data?.url && kind !== "video" && kind !== "image" && (
+            <iframe
+              src={`${data.url}#toolbar=0`}
+              title="Document preview"
+              className="h-[70vh] w-full rounded-lg border border-border"
+            />
+          )}
+          {!isLoading && !data?.url && (
+            <p className="text-sm text-muted-foreground">This file cannot be previewed.</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+

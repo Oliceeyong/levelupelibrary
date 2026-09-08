@@ -219,6 +219,55 @@ export type Database = {
           },
         ]
       }
+      call_signals: {
+        Row: {
+          call_id: string
+          created_at: string
+          from_user: string
+          id: string
+          payload: Json
+          to_user: string | null
+        }
+        Insert: {
+          call_id: string
+          created_at?: string
+          from_user: string
+          id?: string
+          payload: Json
+          to_user?: string | null
+        }
+        Update: {
+          call_id?: string
+          created_at?: string
+          from_user?: string
+          id?: string
+          payload?: Json
+          to_user?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "call_signals_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: false
+            referencedRelation: "community_calls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "call_signals_from_user_fkey"
+            columns: ["from_user"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "call_signals_to_user_fkey"
+            columns: ["to_user"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       categories: {
         Row: {
           created_at: string
@@ -246,7 +295,9 @@ export type Database = {
           description: string | null
           id: string
           image_path: string | null
+          invite_code: string
           is_disabled: boolean
+          is_locked: boolean
           is_private: boolean
           member_count: number
           name: string
@@ -258,7 +309,9 @@ export type Database = {
           description?: string | null
           id?: string
           image_path?: string | null
+          invite_code: string
           is_disabled?: boolean
+          is_locked?: boolean
           is_private?: boolean
           member_count?: number
           name: string
@@ -270,7 +323,9 @@ export type Database = {
           description?: string | null
           id?: string
           image_path?: string | null
+          invite_code?: string
           is_disabled?: boolean
+          is_locked?: boolean
           is_private?: boolean
           member_count?: number
           name?: string
@@ -281,6 +336,51 @@ export type Database = {
           {
             foreignKeyName: "communities_owner_id_fkey"
             columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      community_calls: {
+        Row: {
+          community_id: string
+          created_at: string
+          ended_at: string | null
+          id: string
+          kind: string
+          started_by: string
+          status: string
+        }
+        Insert: {
+          community_id: string
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          kind?: string
+          started_by: string
+          status?: string
+        }
+        Update: {
+          community_id?: string
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          kind?: string
+          started_by?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_calls_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "communities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_calls_started_by_fkey"
+            columns: ["started_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -338,6 +438,7 @@ export type Database = {
       }
       community_members: {
         Row: {
+          cleared_at: string | null
           community_id: string
           created_at: string
           id: string
@@ -346,6 +447,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          cleared_at?: string | null
           community_id: string
           created_at?: string
           id?: string
@@ -354,6 +456,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          cleared_at?: string | null
           community_id?: string
           created_at?: string
           id?: string
@@ -380,27 +483,45 @@ export type Database = {
       }
       community_messages: {
         Row: {
+          attachment_kind: string | null
+          attachment_mime: string | null
+          attachment_name: string | null
+          attachment_path: string | null
           community_id: string
           content: string
           created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
           id: string
           is_hidden: boolean
           parent_id: string | null
           user_id: string
         }
         Insert: {
+          attachment_kind?: string | null
+          attachment_mime?: string | null
+          attachment_name?: string | null
+          attachment_path?: string | null
           community_id: string
           content: string
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           id?: string
           is_hidden?: boolean
           parent_id?: string | null
           user_id: string
         }
         Update: {
+          attachment_kind?: string | null
+          attachment_mime?: string | null
+          attachment_name?: string | null
+          attachment_path?: string | null
           community_id?: string
           content?: string
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           id?: string
           is_hidden?: boolean
           parent_id?: string | null
@@ -412,6 +533,13 @@ export type Database = {
             columns: ["community_id"]
             isOneToOne: false
             referencedRelation: "communities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_messages_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -481,6 +609,91 @@ export type Database = {
           {
             foreignKeyName: "content_reports_reviewed_by_fkey"
             columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contributions: {
+        Row: {
+          admin_note: string | null
+          content_type: string
+          created_at: string
+          description: string | null
+          file_name: string | null
+          file_size: number | null
+          id: string
+          mime_type: string | null
+          points_awarded: number
+          published_resource_id: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          storage_bucket: string | null
+          storage_path: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          admin_note?: string | null
+          content_type?: string
+          created_at?: string
+          description?: string | null
+          file_name?: string | null
+          file_size?: number | null
+          id?: string
+          mime_type?: string | null
+          points_awarded?: number
+          published_resource_id?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          storage_bucket?: string | null
+          storage_path?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          admin_note?: string | null
+          content_type?: string
+          created_at?: string
+          description?: string | null
+          file_name?: string | null
+          file_size?: number | null
+          id?: string
+          mime_type?: string | null
+          points_awarded?: number
+          published_resource_id?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          storage_bucket?: string | null
+          storage_path?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contributions_published_resource_id_fkey"
+            columns: ["published_resource_id"]
+            isOneToOne: false
+            referencedRelation: "resources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contributions_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contributions_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -1268,6 +1481,38 @@ export type Database = {
           },
         ]
       }
+      reward_accounts: {
+        Row: {
+          created_at: string
+          points_balance: number
+          points_earned: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          points_balance?: number
+          points_earned?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          points_balance?: number
+          points_earned?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reward_accounts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_settings: {
         Row: {
           id: string
@@ -1457,6 +1702,69 @@ export type Database = {
             columns: ["job_id"]
             isOneToOne: false
             referencedRelation: "video_generation_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      withdrawal_requests: {
+        Row: {
+          account_name: string
+          account_number: string
+          admin_note: string | null
+          amount_naira: number
+          bank_name: string
+          created_at: string
+          id: string
+          points: number
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_name: string
+          account_number: string
+          admin_note?: string | null
+          amount_naira: number
+          bank_name: string
+          created_at?: string
+          id?: string
+          points: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_name?: string
+          account_number?: string
+          admin_note?: string | null
+          amount_naira?: number
+          bank_name?: string
+          created_at?: string
+          id?: string
+          points?: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "withdrawal_requests_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "withdrawal_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]

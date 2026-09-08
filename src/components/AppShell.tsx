@@ -5,7 +5,9 @@ import type { ReactNode } from "react";
 import {
   BookOpen,
   Download,
+  Gift,
   Heart,
+  Images,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -26,11 +28,13 @@ import { cn } from "@/lib/utils";
 const memberLinks = [
   { to: "/library", label: "Library", icon: BookOpen },
   { to: "/research", label: "AI Research", icon: Sparkles },
+  { to: "/creations", label: "My AI creations", icon: Images },
   { to: "/forum", label: "Forum", icon: MessageSquare },
   { to: "/communities", label: "Groups", icon: Users },
   { to: "/messages", label: "Messages", icon: Send },
   { to: "/favorites", label: "Favorites", icon: Heart },
   { to: "/downloads", label: "My downloads", icon: Download },
+  { to: "/rewards", label: "Contribute & rewards", icon: Gift },
   { to: "/profile", label: "Profile", icon: User },
 ] as const;
 
