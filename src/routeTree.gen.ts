@@ -23,6 +23,7 @@ import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedResearchRouteImport } from './routes/_authenticated/research'
+import { Route as AuthenticatedRewardsRouteImport } from './routes/_authenticated/rewards'
 import { Route as ApiAiChatRouteImport } from './routes/api/ai-chat'
 import { Route as ApiAiImageRouteImport } from './routes/api/ai-image'
 import { Route as ApiAiVideoRouteImport } from './routes/api/ai-video'
@@ -105,6 +106,11 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
 const AuthenticatedResearchRoute = AuthenticatedResearchRouteImport.update({
   id: '/research',
   path: '/research',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedRewardsRoute = AuthenticatedRewardsRouteImport.update({
+  id: '/rewards',
+  path: '/rewards',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const ApiAiChatRoute = ApiAiChatRouteImport.update({
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/messages': typeof AuthenticatedMessagesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/research': typeof AuthenticatedResearchRoute
+  '/rewards': typeof AuthenticatedRewardsRoute
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-image': typeof ApiAiImageRoute
   '/api/ai-video': typeof ApiAiVideoRoute
@@ -218,6 +225,7 @@ export interface FileRoutesByTo {
   '/messages': typeof AuthenticatedMessagesRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/research': typeof AuthenticatedResearchRoute
+  '/rewards': typeof AuthenticatedRewardsRoute
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-image': typeof ApiAiImageRoute
   '/api/ai-video': typeof ApiAiVideoRoute
@@ -248,6 +256,7 @@ export interface FileRoutesById {
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/research': typeof AuthenticatedResearchRoute
+  '/_authenticated/rewards': typeof AuthenticatedRewardsRoute
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-image': typeof ApiAiImageRoute
   '/api/ai-video': typeof ApiAiVideoRoute
@@ -278,6 +287,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/profile'
     | '/research'
+    | '/rewards'
     | '/api/ai-chat'
     | '/api/ai-image'
     | '/api/ai-video'
@@ -305,6 +315,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/profile'
     | '/research'
+    | '/rewards'
     | '/api/ai-chat'
     | '/api/ai-image'
     | '/api/ai-video'
@@ -334,6 +345,7 @@ export interface FileRouteTypes {
     | '/_authenticated/messages'
     | '/_authenticated/profile'
     | '/_authenticated/research'
+    | '/_authenticated/rewards'
     | '/api/ai-chat'
     | '/api/ai-image'
     | '/api/ai-video'
@@ -458,6 +470,13 @@ declare module '@tanstack/react-router' {
       path: '/research'
       fullPath: '/research'
       preLoaderRoute: typeof AuthenticatedResearchRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/rewards': {
+      id: '/_authenticated/rewards'
+      path: '/rewards'
+      fullPath: '/rewards'
+      preLoaderRoute: typeof AuthenticatedRewardsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/ai-chat': {
@@ -601,6 +620,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedResearchRoute: typeof AuthenticatedResearchRoute
+  AuthenticatedRewardsRoute: typeof AuthenticatedRewardsRoute
   AuthenticatedCommunityIdRoute: typeof AuthenticatedCommunityIdRoute
   AuthenticatedJoinCodeRoute: typeof AuthenticatedJoinCodeRoute
 }
@@ -616,6 +636,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedResearchRoute: AuthenticatedResearchRoute,
+  AuthenticatedRewardsRoute: AuthenticatedRewardsRoute,
   AuthenticatedCommunityIdRoute: AuthenticatedCommunityIdRoute,
   AuthenticatedJoinCodeRoute: AuthenticatedJoinCodeRoute,
 }

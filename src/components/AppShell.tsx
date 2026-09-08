@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import {
   BookOpen,
   Download,
+  Gift,
   Heart,
   Images,
   LayoutDashboard,
@@ -33,6 +34,7 @@ const memberLinks = [
   { to: "/messages", label: "Messages", icon: Send },
   { to: "/favorites", label: "Favorites", icon: Heart },
   { to: "/downloads", label: "My downloads", icon: Download },
+  { to: "/rewards", label: "Contribute & rewards", icon: Gift },
   { to: "/profile", label: "Profile", icon: User },
 ] as const;
 
