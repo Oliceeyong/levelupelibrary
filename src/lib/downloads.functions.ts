@@ -135,3 +135,40 @@ export const listMyRequests = createServerFn({ method: "GET" })
       .order("requested_at", { ascending: false });
     return data ?? [];
   });
+
+/**
+ * In-app viewing for any active member: a short-lived inline link to a
+ * published file. It is not a download grant — downloading still goes through
+ * requestSignedDownload and its permission checks.
+ */
+export const getResourceViewUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { resourceId: string }) => input)
+  .handler(async ({ data, context }) => {
+    const { assertUuid, requireActiveProfile, BUCKET_FOR_TYPE, HttpError } =
+      await import("./guards.server");
+    assertUuid(data.resourceId, "resource id");
+    await requireActiveProfile(context.supabase, context.userId);
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: resource } = await supabaseAdmin
+      .from("resources")
+      .select("id, file_path, resource_type, mime_type, is_published")
+      .eq("id", data.resourceId)
+      .maybeSingle();
+    if (!resource) throw new HttpError(404, "Not found");
+    if (!resource.is_published) {
+      const { data: isAdmin } = await supabaseAdmin.rpc("is_admin", { _user_id: context.userId });
+      if (!isAdmin) throw new HttpError(403, "Forbidden");
+    }
+
+    const bucket = BUCKET_FOR_TYPE[resource.resource_type] ?? "resources";
+    const { data: signed } = await supabaseAdmin.storage
+      .from(bucket)
+      .createSignedUrl(resource.file_path, 900);
+    return {
+      url: signed?.signedUrl ?? null,
+      kind: resource.resource_type as string,
+      mime: (resource.mime_type as string | null) ?? null,
+    };
+  });

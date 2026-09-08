@@ -6,6 +6,7 @@ import {
   BookOpen,
   Download,
   Heart,
+  Images,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -26,6 +27,7 @@ import { cn } from "@/lib/utils";
 const memberLinks = [
   { to: "/library", label: "Library", icon: BookOpen },
   { to: "/research", label: "AI Research", icon: Sparkles },
+  { to: "/creations", label: "My AI creations", icon: Images },
   { to: "/forum", label: "Forum", icon: MessageSquare },
   { to: "/communities", label: "Groups", icon: Users },
   { to: "/messages", label: "Messages", icon: Send },
