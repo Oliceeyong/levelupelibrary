@@ -28,3 +28,16 @@
 - [ ] Seed real resources (needs uploaded files)
 - [ ] RAG ingestion pipeline into resource_chunks
 - [ ] Email notifications for request decisions
+
+## Latest session
+- [x] Group settings, admin roles, lock chat, add/remove members, delete group
+- [x] Invite link + QR code, /join/$code page
+- [x] Group file/media sending, clear chat, exit group, delete for me / for everyone
+- [x] Browser-to-browser group voice & video calls (STUN only; TURN needed on strict networks)
+- [x] In-app viewing of published resources (download still permission-gated)
+- [x] "My AI creations" gallery for generated images/videos
+- [x] Contribute to LEVELUP + Rewards (points, bank withdrawal requests) — member side
+- [ ] Admin screens for contributions & withdrawals (server functions ready)
+- [ ] Library publishing upgrade, categories, "SHARE YOUR THOUGHTS"
+- [ ] Access codes, membership tiers, payments & approval emails
+- [ ] Long-form (20 min) AI video stitching
