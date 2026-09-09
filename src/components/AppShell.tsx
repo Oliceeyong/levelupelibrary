@@ -31,7 +31,7 @@ const memberLinks = [
   { to: "/creations", label: "My AI creations", icon: Images },
   { to: "/forum", label: "Forum", icon: MessageSquare },
   { to: "/communities", label: "Groups", icon: Users },
-  { to: "/messages", label: "Messages", icon: Send },
+  { to: "/messages", label: "Email", icon: Send },
   { to: "/favorites", label: "Favorites", icon: Heart },
   { to: "/downloads", label: "My downloads", icon: Download },
   { to: "/rewards", label: "Contribute & rewards", icon: Gift },
