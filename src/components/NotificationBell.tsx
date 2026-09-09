@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useNavigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import { listMyNotifications, markNotificationsRead } from "@/lib/library.functions";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ export function NotificationBell() {
   const listFn = useServerFn(listMyNotifications);
   const markFn = useServerFn(markNotificationsRead);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const { data: notifications = [] } = useQuery({
     queryKey: ["my-notifications"],
@@ -23,6 +25,16 @@ export function NotificationBell() {
   async function markAll() {
     await markFn({ data: {} });
     await queryClient.invalidateQueries({ queryKey: ["my-notifications"] });
+  }
+
+  async function openNotification(type: string | null) {
+    await markFn({ data: {} });
+    void queryClient.invalidateQueries({ queryKey: ["my-notifications"] });
+    if (type?.startsWith("email:")) {
+      void navigate({ to: "/messages", search: { thread: type.slice(6) } });
+    } else if (type === "message") {
+      void navigate({ to: "/messages", search: {} });
+    }
   }
 
   return (
