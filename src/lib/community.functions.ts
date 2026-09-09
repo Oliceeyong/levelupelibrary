@@ -904,7 +904,14 @@ export const pollCallSignals = createServerFn({ method: "GET" })
   });
 
 
-/* ==================== DIRECT MESSAGES ==================== */
+/* ==================== DIRECT MESSAGES (EMAIL) ==================== */
+
+type DmProfileLite = {
+  id: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  levelup_email?: string | null;
+};
 
 export const listDmThreads = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -915,21 +922,60 @@ export const listDmThreads = createServerFn({ method: "GET" })
       .select("id, user_a, user_b, last_message_at")
       .order("last_message_at", { ascending: false })
       .limit(50);
-    const rows = (threads ?? []) as Array<{ id: string; user_a: string; user_b: string }>;
+    const rows = (threads ?? []) as Array<{
+      id: string;
+      user_a: string;
+      user_b: string;
+      last_message_at: string;
+    }>;
     const others = rows.map((t) => (t.user_a === context.userId ? t.user_b : t.user_a));
     const { data: profiles } = others.length
       ? await context.supabase
           .from("profiles")
-          .select("id, full_name, avatar_url")
+          .select("id, full_name, avatar_url, levelup_email")
           .in("id", others)
-      : { data: [] as ProfileLite[] };
-    const map = new Map((profiles ?? []).map((p: ProfileLite) => [p.id, p]));
+      : { data: [] as DmProfileLite[] };
+    const map = new Map((profiles ?? []).map((p: DmProfileLite) => [p.id, p]));
+
+    // unread counts per thread
+    const { data: unreadRows } = rows.length
+      ? await context.supabase
+          .from("dm_messages")
+          .select("thread_id")
+          .in(
+            "thread_id",
+            rows.map((r) => r.id),
+          )
+          .neq("sender_id", context.userId)
+          .is("read_at", null)
+      : { data: [] as Array<{ thread_id: string }> };
+    const unread = new Map<string, number>();
+    for (const r of (unreadRows ?? []) as Array<{ thread_id: string }>) {
+      unread.set(r.thread_id, (unread.get(r.thread_id) ?? 0) + 1);
+    }
+
+    const { data: blocks } = await context.supabase
+      .from("user_blocks")
+      .select("blocker_id, blocked_id");
+    const blockRows = (blocks ?? []) as Array<{ blocker_id: string; blocked_id: string }>;
+
     return {
       meId: context.userId,
-      items: rows.map((t) => ({
-        ...t,
-        other: map.get(t.user_a === context.userId ? t.user_b : t.user_a) ?? null,
-      })),
+      items: rows.map((t) => {
+        const otherId = t.user_a === context.userId ? t.user_b : t.user_a;
+        return {
+          ...t,
+          other: map.get(otherId) ?? null,
+          otherId,
+          unread: unread.get(t.id) ?? 0,
+          iBlockedThem: blockRows.some(
+            (b) => b.blocker_id === context.userId && b.blocked_id === otherId,
+          ),
+          theyBlockedMe: blockRows.some(
+            (b) => b.blocker_id === otherId && b.blocked_id === context.userId,
+          ),
+        };
+      }),
     };
   });
 
@@ -943,13 +989,13 @@ export const openDmThread = createServerFn({ method: "POST" })
     let otherId = data.userId ? assertUuid(data.userId, "user id") : "";
     if (!otherId) {
       const email = String(data.email ?? "").trim().toLowerCase();
-      if (!email) throw new Error("Enter an email address");
+      if (!email) throw new Error("Enter an address");
       const { data: target } = await supabaseAdmin
         .from("profiles")
         .select("id")
-        .eq("email", email)
+        .or(`email.eq.${email},levelup_email.eq.${email}`)
         .maybeSingle();
-      if (!target) throw new Error("No member found with that email");
+      if (!target) throw new Error("No member found with that address");
       otherId = (target as { id: string }).id;
     }
     if (otherId === context.userId) throw new Error("You cannot message yourself");
@@ -989,7 +1035,9 @@ export const listDmMessages = createServerFn({ method: "GET" })
     const threadId = assertUuid(data.threadId, "thread id");
     const { data: rows } = await context.supabase
       .from("dm_messages")
-      .select("id, sender_id, content, created_at, read_at")
+      .select(
+        "id, sender_id, content, created_at, read_at, attachment_path, attachment_mime, attachment_name, attachment_kind",
+      )
       .eq("thread_id", threadId)
       .order("created_at", { ascending: true })
       .limit(200);
@@ -999,22 +1047,153 @@ export const listDmMessages = createServerFn({ method: "GET" })
       .eq("thread_id", threadId)
       .neq("sender_id", context.userId)
       .is("read_at", null);
-    return { items: rows ?? [], meId: context.userId };
+
+    const { data: thread } = await context.supabase
+      .from("dm_threads")
+      .select("user_a, user_b")
+      .eq("id", threadId)
+      .maybeSingle();
+    const t = thread as { user_a: string; user_b: string } | null;
+    const otherId = t ? (t.user_a === context.userId ? t.user_b : t.user_a) : null;
+    let iBlockedThem = false;
+    let theyBlockedMe = false;
+    if (otherId) {
+      const { data: blocks } = await context.supabase
+        .from("user_blocks")
+        .select("blocker_id, blocked_id");
+      for (const b of (blocks ?? []) as Array<{ blocker_id: string; blocked_id: string }>) {
+        if (b.blocker_id === context.userId && b.blocked_id === otherId) iBlockedThem = true;
+        if (b.blocker_id === otherId && b.blocked_id === context.userId) theyBlockedMe = true;
+      }
+    }
+
+    return {
+      items: (rows ?? []).map((m) => ({
+        ...m,
+        hasAttachment: Boolean((m as { attachment_path: string | null }).attachment_path),
+      })),
+      meId: context.userId,
+      otherId,
+      iBlockedThem,
+      theyBlockedMe,
+    };
+  });
+
+const DM_DOC_MIMES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/plain",
+  "text/csv",
+  "application/zip",
+];
+
+/** Short-lived signed upload slot for an Email attachment. */
+export const createDmUploadUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { threadId: string; fileName: string; mime: string; size: number }) => input)
+  .handler(async ({ data, context }) => {
+    await requireActiveProfile(context.supabase, context.userId);
+    const threadId = assertUuid(data.threadId, "thread id");
+    const size = Number(data.size ?? 0);
+    if (!Number.isFinite(size) || size <= 0 || size > 100 * 1024 * 1024)
+      throw new Error("Files must be smaller than 100 MB");
+    const mime = String(data.mime ?? "");
+    const kind = mime.startsWith("image/")
+      ? "image"
+      : mime.startsWith("video/")
+        ? "video"
+        : mime.startsWith("audio/")
+          ? "audio"
+          : "document";
+    if (kind === "document" && !DM_DOC_MIMES.includes(mime))
+      throw new Error("That file type is not allowed");
+
+    // participant check (RLS-scoped read)
+    const { data: thread } = await context.supabase
+      .from("dm_threads")
+      .select("id")
+      .eq("id", threadId)
+      .maybeSingle();
+    if (!thread) throw new Error("Conversation not found");
+
+    const ext = (String(data.fileName ?? "").split(".").pop() ?? "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "")
+      .slice(0, 8);
+    const path = `${threadId}/${context.userId}/${crypto.randomUUID()}${ext ? "." + ext : ""}`;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from("dm-attachments")
+      .createSignedUploadUrl(path);
+    if (error || !signed) throw new Error("Upload is unavailable right now");
+    return { path, kind, token: signed.token, signedUrl: signed.signedUrl };
+  });
+
+/** Fresh signed link for an Email attachment (participants only). */
+export const getDmAttachmentUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { messageId: string }) => input)
+  .handler(async ({ data, context }) => {
+    const messageId = assertUuid(data.messageId, "message id");
+    const { data: row } = await context.supabase
+      .from("dm_messages")
+      .select("attachment_path")
+      .eq("id", messageId)
+      .maybeSingle();
+    const message = row as { attachment_path: string | null } | null;
+    if (!message?.attachment_path) return { url: null };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: signed } = await supabaseAdmin.storage
+      .from("dm-attachments")
+      .createSignedUrl(message.attachment_path, 3600);
+    return { url: signed?.signedUrl ?? null };
   });
 
 export const sendDmMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { threadId: string; content: string }) => input)
+  .inputValidator(
+    (input: {
+      threadId: string;
+      content: string;
+      attachmentPath?: string;
+      attachmentMime?: string;
+      attachmentName?: string;
+      attachmentKind?: string;
+    }) => input,
+  )
   .handler(async ({ data, context }) => {
     await requireActiveProfile(context.supabase, context.userId);
     const threadId = assertUuid(data.threadId, "thread id");
-    const content = cleanText(data.content);
+    const hasFile = Boolean(data.attachmentPath);
+    const content = hasFile
+      ? String(data.content ?? "").trim().slice(0, MAX_LEN)
+      : cleanText(data.content);
+    const attachmentPath = hasFile ? String(data.attachmentPath) : null;
+    if (attachmentPath && !attachmentPath.startsWith(`${threadId}/${context.userId}/`))
+      throw new Error("Invalid attachment");
+
     const { data: row, error } = await context.supabase
       .from("dm_messages")
-      .insert({ thread_id: threadId, sender_id: context.userId, content })
+      .insert({
+        thread_id: threadId,
+        sender_id: context.userId,
+        content,
+        attachment_path: attachmentPath,
+        attachment_mime: hasFile ? String(data.attachmentMime ?? "") : null,
+        attachment_name: hasFile ? String(data.attachmentName ?? "file").slice(0, 200) : null,
+        attachment_kind: hasFile ? String(data.attachmentKind ?? "document") : null,
+      })
       .select("id")
       .single();
-    if (error || !row) throw new Error("Could not send your message");
+    if (error || !row)
+      throw new Error(
+        "Could not send your message. You may have been blocked by this member.",
+      );
     await context.supabase
       .from("dm_threads")
       .update({ last_message_at: new Date().toISOString() })
@@ -1031,12 +1210,12 @@ export const sendDmMessage = createServerFn({ method: "POST" })
     if (other) {
       await supabaseAdmin.from("notifications").insert({
         user_id: other,
-        title: "New message",
-        message: "You have a new private message.",
-        type: "message",
+        title: "New Email message",
+        message: hasFile ? "You received a file." : content.slice(0, 140),
+        type: `email:${threadId}`,
       });
     }
-    await moderate(context.supabase, context.userId, content, "dm_message", row.id);
+    if (content) await moderate(context.supabase, context.userId, content, "dm_message", row.id);
     return { id: row.id as string };
   });
 
@@ -1057,6 +1236,127 @@ export const blockUser = createServerFn({ method: "POST" })
       .from("user_blocks")
       .insert({ blocker_id: context.userId, blocked_id: otherId });
     return { blocked: true };
+  });
+
+/* ==================== ONE-TO-ONE CALLS ==================== */
+
+export type DmSignal = {
+  type: "offer" | "answer" | "ice";
+  sdp?: string;
+  candidate?: unknown;
+};
+
+export const startDmCall = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { threadId: string; kind: "audio" | "video" }) => input)
+  .handler(async ({ data, context }) => {
+    await requireActiveProfile(context.supabase, context.userId);
+    const threadId = assertUuid(data.threadId, "thread id");
+    const { data: thread } = await context.supabase
+      .from("dm_threads")
+      .select("user_a, user_b")
+      .eq("id", threadId)
+      .maybeSingle();
+    const t = thread as { user_a: string; user_b: string } | null;
+    if (!t) throw new Error("Conversation not found");
+    const callee = t.user_a === context.userId ? t.user_b : t.user_a;
+    const { data: row, error } = await context.supabase
+      .from("dm_calls")
+      .insert({
+        thread_id: threadId,
+        caller_id: context.userId,
+        callee_id: callee,
+        kind: data.kind === "video" ? "video" : "audio",
+        status: "ringing",
+      })
+      .select("id, kind, status, caller_id, callee_id")
+      .single();
+    if (error || !row) throw new Error("Could not start the call");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("notifications").insert({
+      user_id: callee,
+      title: data.kind === "video" ? "Incoming video call" : "Incoming audio call",
+      message: "A member is calling you on LEVELUP Email.",
+      type: `email:${threadId}`,
+    });
+    return row as { id: string; kind: string; status: string; caller_id: string; callee_id: string };
+  });
+
+export const getActiveDmCall = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { threadId: string }) => input)
+  .handler(async ({ data, context }) => {
+    const threadId = assertUuid(data.threadId, "thread id");
+    const { data: rows } = await context.supabase
+      .from("dm_calls")
+      .select("id, kind, status, caller_id, callee_id, created_at")
+      .eq("thread_id", threadId)
+      .in("status", ["ringing", "connected"])
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const call = (rows ?? [])[0] as
+      | {
+          id: string;
+          kind: string;
+          status: string;
+          caller_id: string;
+          callee_id: string;
+          created_at: string;
+        }
+      | undefined;
+    // ringing calls older than 60s count as missed
+    if (call && call.status === "ringing" && Date.now() - new Date(call.created_at).getTime() > 60_000) {
+      await context.supabase
+        .from("dm_calls")
+        .update({ status: "missed", ended_at: new Date().toISOString() })
+        .eq("id", call.id);
+      return { call: null, meId: context.userId };
+    }
+    return { call: call ?? null, meId: context.userId };
+  });
+
+export const updateDmCall = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { callId: string; status: "connected" | "ended" | "declined" }) => input)
+  .handler(async ({ data, context }) => {
+    const callId = assertUuid(data.callId, "call id");
+    const patch: Record<string, string> = { status: data.status };
+    if (data.status === "connected") patch["answered_at"] = new Date().toISOString();
+    else patch["ended_at"] = new Date().toISOString();
+    await context.supabase.from("dm_calls").update(patch).eq("id", callId);
+    return { ok: true };
+  });
+
+export const sendDmSignal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { callId: string; payload: DmSignal }) => input)
+  .handler(async ({ data, context }) => {
+    const callId = assertUuid(data.callId, "call id");
+    await context.supabase.from("dm_call_signals").insert({
+      call_id: callId,
+      from_user: context.userId,
+      payload: data.payload as unknown as Record<string, unknown>,
+    });
+    return { ok: true };
+  });
+
+export const pollDmSignals = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { callId: string; since?: string }) => input)
+  .handler(async ({ data, context }) => {
+    const callId = assertUuid(data.callId, "call id");
+    let query = context.supabase
+      .from("dm_call_signals")
+      .select("id, from_user, payload, created_at")
+      .eq("call_id", callId);
+    if (data.since) query = query.gt("created_at", data.since);
+    const { data: rows } = await query.order("created_at").limit(200);
+    return (rows ?? []) as Array<{
+      id: string;
+      from_user: string;
+      payload: DmSignal;
+      created_at: string;
+    }>;
   });
 
 /* ==================== ADMIN MODERATION ==================== */
