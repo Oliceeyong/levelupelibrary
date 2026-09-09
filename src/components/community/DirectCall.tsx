@@ -96,13 +96,15 @@ export function DirectCall({ callId, kind, isCaller, peerName, status, onEnded }
         }
 
         timer = setInterval(async () => {
-          const rows = await pollFn({ data: { callId, since: sinceRef.current } });
+          const rows = await pollFn({
+            data: sinceRef.current ? { callId, since: sinceRef.current } : { callId },
+          });
           for (const row of rows) {
             sinceRef.current = row.created_at;
             const payload = row.payload as DmSignal;
             try {
               if (payload.type === "offer" && !isCaller) {
-                await pc.setRemoteDescription({ type: "offer", sdp: payload.sdp });
+                await pc.setRemoteDescription({ type: "offer", sdp: payload.sdp ?? "" });
                 const answer = await pc.createAnswer();
                 await pc.setLocalDescription(answer);
                 await signalFn({
@@ -110,7 +112,7 @@ export function DirectCall({ callId, kind, isCaller, peerName, status, onEnded }
                 });
                 setState("Connecting…");
               } else if (payload.type === "answer" && isCaller) {
-                await pc.setRemoteDescription({ type: "answer", sdp: payload.sdp });
+                await pc.setRemoteDescription({ type: "answer", sdp: payload.sdp ?? "" });
                 setState("Connecting…");
               } else if (payload.type === "ice" && payload.candidate) {
                 await pc.addIceCandidate({
