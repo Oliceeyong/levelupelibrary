@@ -1240,11 +1240,7 @@ export const blockUser = createServerFn({ method: "POST" })
 
 /* ==================== ONE-TO-ONE CALLS ==================== */
 
-export type DmSignal = {
-  type: "offer" | "answer" | "ice";
-  sdp?: string;
-  candidate?: unknown;
-};
+export type DmSignal = CallPayload;
 
 export const startDmCall = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1320,9 +1316,11 @@ export const updateDmCall = createServerFn({ method: "POST" })
   .inputValidator((input: { callId: string; status: "connected" | "ended" | "declined" }) => input)
   .handler(async ({ data, context }) => {
     const callId = assertUuid(data.callId, "call id");
-    const patch: Record<string, string> = { status: data.status };
-    if (data.status === "connected") patch["answered_at"] = new Date().toISOString();
-    else patch["ended_at"] = new Date().toISOString();
+    const now = new Date().toISOString();
+    const patch =
+      data.status === "connected"
+        ? { status: "connected", answered_at: now }
+        : { status: data.status, ended_at: now };
     await context.supabase.from("dm_calls").update(patch).eq("id", callId);
     return { ok: true };
   });
@@ -1335,7 +1333,7 @@ export const sendDmSignal = createServerFn({ method: "POST" })
     await context.supabase.from("dm_call_signals").insert({
       call_id: callId,
       from_user: context.userId,
-      payload: data.payload as unknown as Record<string, unknown>,
+      payload: (data.payload ?? {}) as never,
     });
     return { ok: true };
   });
