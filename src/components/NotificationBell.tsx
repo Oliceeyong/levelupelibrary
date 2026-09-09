@@ -57,15 +57,18 @@ export function NotificationBell() {
           ) : (
             <ul className="divide-y divide-border">
               {notifications.map((n) => (
-                <li
-                  key={n.id}
-                  className={cn("px-4 py-3", !n.is_read && "bg-secondary/40")}
-                >
-                  <p className="text-sm font-medium">{n.title}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{n.message}</p>
-                  <p className="mt-1 text-[0.65rem] uppercase tracking-wide text-muted-foreground">
-                    {new Date(n.created_at).toLocaleString()}
-                  </p>
+                <li key={n.id} className={cn(!n.is_read && "bg-secondary/40")}>
+                  <button
+                    type="button"
+                    onClick={() => openNotification(n.type)}
+                    className="block w-full px-4 py-3 text-left hover:bg-muted"
+                  >
+                    <p className="text-sm font-medium">{n.title}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{n.message}</p>
+                    <p className="mt-1 text-[0.65rem] uppercase tracking-wide text-muted-foreground">
+                      {new Date(n.created_at).toLocaleString()}
+                    </p>
+                  </button>
                 </li>
               ))}
             </ul>
