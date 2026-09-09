@@ -1,0 +1,13 @@
+{
+  "name": "LEVELUP E-Library",
+  "short_name": "LEVELUP",
+  "description": "Secure digital research library with controlled access and AI research support.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0b1f3a",
+  "icons": [
+    { "src": "/favicon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

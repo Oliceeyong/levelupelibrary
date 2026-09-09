@@ -700,8 +700,109 @@ export type Database = {
           },
         ]
       }
+      dm_call_signals: {
+        Row: {
+          call_id: string
+          created_at: string
+          from_user: string
+          id: string
+          payload: Json
+        }
+        Insert: {
+          call_id: string
+          created_at?: string
+          from_user: string
+          id?: string
+          payload: Json
+        }
+        Update: {
+          call_id?: string
+          created_at?: string
+          from_user?: string
+          id?: string
+          payload?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dm_call_signals_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: false
+            referencedRelation: "dm_calls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dm_call_signals_from_user_fkey"
+            columns: ["from_user"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dm_calls: {
+        Row: {
+          answered_at: string | null
+          callee_id: string
+          caller_id: string
+          created_at: string
+          ended_at: string | null
+          id: string
+          kind: string
+          status: string
+          thread_id: string
+        }
+        Insert: {
+          answered_at?: string | null
+          callee_id: string
+          caller_id: string
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          kind?: string
+          status?: string
+          thread_id: string
+        }
+        Update: {
+          answered_at?: string | null
+          callee_id?: string
+          caller_id?: string
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          kind?: string
+          status?: string
+          thread_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dm_calls_callee_id_fkey"
+            columns: ["callee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dm_calls_caller_id_fkey"
+            columns: ["caller_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dm_calls_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "dm_threads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dm_messages: {
         Row: {
+          attachment_kind: string | null
+          attachment_mime: string | null
+          attachment_name: string | null
+          attachment_path: string | null
           content: string
           created_at: string
           id: string
@@ -710,6 +811,10 @@ export type Database = {
           thread_id: string
         }
         Insert: {
+          attachment_kind?: string | null
+          attachment_mime?: string | null
+          attachment_name?: string | null
+          attachment_path?: string | null
           content: string
           created_at?: string
           id?: string
@@ -718,6 +823,10 @@ export type Database = {
           thread_id: string
         }
         Update: {
+          attachment_kind?: string | null
+          attachment_mime?: string | null
+          attachment_name?: string | null
+          attachment_path?: string | null
           content?: string
           created_at?: string
           id?: string
@@ -1304,6 +1413,7 @@ export type Database = {
           gender: string | null
           id: string
           institution: string | null
+          levelup_email: string | null
           occupation: string | null
           phone: string | null
           role: string
@@ -1319,6 +1429,7 @@ export type Database = {
           gender?: string | null
           id: string
           institution?: string | null
+          levelup_email?: string | null
           occupation?: string | null
           phone?: string | null
           role?: string
@@ -1334,6 +1445,7 @@ export type Database = {
           gender?: string | null
           id?: string
           institution?: string | null
+          levelup_email?: string | null
           occupation?: string | null
           phone?: string | null
           role?: string
@@ -1786,10 +1898,15 @@ export type Database = {
         Args: { _community_id: string; _user_id: string }
         Returns: string
       }
+      dm_is_blocked: {
+        Args: { _thread_id: string; _user_id: string }
+        Returns: boolean
+      }
       download_authorization_source: {
         Args: { _resource_id: string; _user_id: string }
         Returns: string
       }
+      generate_levelup_email: { Args: { _base: string }; Returns: string }
       is_active: { Args: { _user_id: string }; Returns: boolean }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_community_member: {

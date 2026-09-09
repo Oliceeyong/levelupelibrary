@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useNavigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import { listMyNotifications, markNotificationsRead } from "@/lib/library.functions";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ export function NotificationBell() {
   const listFn = useServerFn(listMyNotifications);
   const markFn = useServerFn(markNotificationsRead);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const { data: notifications = [] } = useQuery({
     queryKey: ["my-notifications"],
@@ -23,6 +25,16 @@ export function NotificationBell() {
   async function markAll() {
     await markFn({ data: {} });
     await queryClient.invalidateQueries({ queryKey: ["my-notifications"] });
+  }
+
+  async function openNotification(type: string | null) {
+    await markFn({ data: {} });
+    void queryClient.invalidateQueries({ queryKey: ["my-notifications"] });
+    if (type?.startsWith("email:")) {
+      void navigate({ to: "/messages", search: { thread: type.slice(6) } });
+    } else if (type === "message") {
+      void navigate({ to: "/messages", search: {} });
+    }
   }
 
   return (
@@ -57,15 +69,18 @@ export function NotificationBell() {
           ) : (
             <ul className="divide-y divide-border">
               {notifications.map((n) => (
-                <li
-                  key={n.id}
-                  className={cn("px-4 py-3", !n.is_read && "bg-secondary/40")}
-                >
-                  <p className="text-sm font-medium">{n.title}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{n.message}</p>
-                  <p className="mt-1 text-[0.65rem] uppercase tracking-wide text-muted-foreground">
-                    {new Date(n.created_at).toLocaleString()}
-                  </p>
+                <li key={n.id} className={cn(!n.is_read && "bg-secondary/40")}>
+                  <button
+                    type="button"
+                    onClick={() => openNotification(n.type)}
+                    className="block w-full px-4 py-3 text-left hover:bg-muted"
+                  >
+                    <p className="text-sm font-medium">{n.title}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{n.message}</p>
+                    <p className="mt-1 text-[0.65rem] uppercase tracking-wide text-muted-foreground">
+                      {new Date(n.created_at).toLocaleString()}
+                    </p>
+                  </button>
                 </li>
               ))}
             </ul>

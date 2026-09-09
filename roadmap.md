@@ -41,3 +41,13 @@
 - [ ] Library publishing upgrade, categories, "SHARE YOUR THOUGHTS"
 - [ ] Access codes, membership tiers, payments & approval emails
 - [ ] Long-form (20 min) AI video stitching
+
+## Email (private messaging) upgrade — done
+- Logo installed as favicon/apple-touch/PWA icon (public/favicon.png, apple-touch-icon.png, site.webmanifest)
+- Unique permanent @levelup.com address per member (profiles.levelup_email, auto-assigned on signup, shown in profile)
+- Messages renamed to Email; realtime dm_messages/dm_threads/dm_calls/notifications; unread badges, read receipts
+- Attachments via private dm-attachments bucket with signed upload/download
+- Block/unblock enforced in RLS (dm_is_blocked) + visible status
+- One-to-one WebRTC audio/video calls (dm_calls + dm_call_signals) with ringing/answer/decline/end
+- Notifications clickable -> /messages?thread=<id>
+- Pending: admin account promotion (awaiting which account), TURN server for restrictive networks
