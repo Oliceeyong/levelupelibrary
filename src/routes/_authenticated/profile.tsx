@@ -66,7 +66,15 @@ function ProfilePage() {
         }}
       >
         <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="levelup_email">LEVELUP address</Label>
+          <Input id="levelup_email" value={profile.levelup_email ?? ""} disabled />
+          <p className="text-xs text-muted-foreground">
+            Your permanent in-platform address for LEVELUP Email. It is used to message other
+            members inside the app, not for mail from the public internet.
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Sign-in email</Label>
           <Input id="email" value={profile.email ?? ""} disabled />
         </div>
         <div className="space-y-1.5">
