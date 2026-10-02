@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_codes: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          source: string
+          status: string
+          used_at: string | null
+          used_resource_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          source?: string
+          status?: string
+          used_at?: string | null
+          used_resource_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          source?: string
+          status?: string
+          used_at?: string | null
+          used_resource_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       admin_audit_logs: {
         Row: {
           action: string
@@ -1399,6 +1438,56 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payments: {
+        Row: {
+          access_code_id: string | null
+          amount_kobo: number
+          created_at: string
+          currency: string
+          id: string
+          paid_at: string | null
+          product: string
+          provider: string
+          reference: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          access_code_id?: string | null
+          amount_kobo: number
+          created_at?: string
+          currency?: string
+          id?: string
+          paid_at?: string | null
+          product: string
+          provider?: string
+          reference: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          access_code_id?: string | null
+          amount_kobo?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          paid_at?: string | null
+          product?: string
+          provider?: string
+          reference?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_access_code_id_fkey"
+            columns: ["access_code_id"]
+            isOneToOne: false
+            referencedRelation: "access_codes"
             referencedColumns: ["id"]
           },
         ]
