@@ -36,6 +36,7 @@ import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authentic
 import { Route as AuthenticatedCommunityIdRouteImport } from './routes/_authenticated/community.$id'
 import { Route as AuthenticatedJoinCodeRouteImport } from './routes/_authenticated/join.$code'
 import { Route as AuthenticatedLibraryIdRouteImport } from './routes/_authenticated/library.$id'
+import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as AuthenticatedAdminResourceAccessIdRouteImport } from './routes/_authenticated/admin/resource-access.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -176,6 +177,12 @@ const AuthenticatedLibraryIdRoute = AuthenticatedLibraryIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AuthenticatedLibraryRoute,
 } as any)
+const ApiPublicPaystackWebhookRoute =
+  ApiPublicPaystackWebhookRouteImport.update({
+    id: '/api/public/paystack-webhook',
+    path: '/api/public/paystack-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedAdminResourceAccessIdRoute =
   AuthenticatedAdminResourceAccessIdRouteImport.update({
     id: '/resource-access/$id',
@@ -209,6 +216,7 @@ export interface FileRoutesByFullPath {
   '/community/$id': typeof AuthenticatedCommunityIdRoute
   '/join/$code': typeof AuthenticatedJoinCodeRoute
   '/library/$id': typeof AuthenticatedLibraryIdRoute
+  '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/admin/resource-access/$id': typeof AuthenticatedAdminResourceAccessIdRoute
 }
@@ -237,6 +245,7 @@ export interface FileRoutesByTo {
   '/community/$id': typeof AuthenticatedCommunityIdRoute
   '/join/$code': typeof AuthenticatedJoinCodeRoute
   '/library/$id': typeof AuthenticatedLibraryIdRoute
+  '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/admin/resource-access/$id': typeof AuthenticatedAdminResourceAccessIdRoute
 }
@@ -268,6 +277,7 @@ export interface FileRoutesById {
   '/_authenticated/community/$id': typeof AuthenticatedCommunityIdRoute
   '/_authenticated/join/$code': typeof AuthenticatedJoinCodeRoute
   '/_authenticated/library/$id': typeof AuthenticatedLibraryIdRoute
+  '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/admin/resource-access/$id': typeof AuthenticatedAdminResourceAccessIdRoute
 }
@@ -299,6 +309,7 @@ export interface FileRouteTypes {
     | '/community/$id'
     | '/join/$code'
     | '/library/$id'
+    | '/api/public/paystack-webhook'
     | '/admin/'
     | '/admin/resource-access/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -327,6 +338,7 @@ export interface FileRouteTypes {
     | '/community/$id'
     | '/join/$code'
     | '/library/$id'
+    | '/api/public/paystack-webhook'
     | '/admin'
     | '/admin/resource-access/$id'
   id:
@@ -357,6 +369,7 @@ export interface FileRouteTypes {
     | '/_authenticated/community/$id'
     | '/_authenticated/join/$code'
     | '/_authenticated/library/$id'
+    | '/api/public/paystack-webhook'
     | '/_authenticated/admin/'
     | '/_authenticated/admin/resource-access/$id'
   fileRoutesById: FileRoutesById
@@ -370,6 +383,7 @@ export interface RootRouteChildren {
   ApiAiImageRoute: typeof ApiAiImageRoute
   ApiAiVideoRoute: typeof ApiAiVideoRoute
   ApiAiVideoStatusRoute: typeof ApiAiVideoStatusRoute
+  ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -563,6 +577,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLibraryIdRouteImport
       parentRoute: typeof AuthenticatedLibraryRoute
     }
+    '/api/public/paystack-webhook': {
+      id: '/api/public/paystack-webhook'
+      path: '/api/public/paystack-webhook'
+      fullPath: '/api/public/paystack-webhook'
+      preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin/resource-access/$id': {
       id: '/_authenticated/admin/resource-access/$id'
       path: '/resource-access/$id'
@@ -653,6 +674,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiImageRoute: ApiAiImageRoute,
   ApiAiVideoRoute: ApiAiVideoRoute,
   ApiAiVideoStatusRoute: ApiAiVideoStatusRoute,
+  ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

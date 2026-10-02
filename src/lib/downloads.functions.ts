@@ -46,6 +46,28 @@ export const requestSignedDownload = createServerFn({ method: "POST" })
       _user_id: context.userId,
     });
 
+    if (source === "one_time_code") {
+      // Spend exactly one active one-time code; fail closed if none can be claimed.
+      const { data: code } = await supabaseAdmin
+        .from("access_codes")
+        .select("id")
+        .eq("user_id", context.userId)
+        .eq("kind", "one_time")
+        .eq("status", "active")
+        .order("created_at")
+        .limit(1)
+        .maybeSingle();
+      const { data: spent } = code
+        ? await supabaseAdmin
+            .from("access_codes")
+            .update({ status: "used", used_at: new Date().toISOString(), used_resource_id: data.resourceId })
+            .eq("id", code.id)
+            .eq("status", "active")
+            .select("id")
+        : { data: null };
+      if (!spent?.length) throw new HttpError(403, "Your one-time code has already been used");
+    }
+
     await supabaseAdmin.from("download_history").insert({
       resource_id: data.resourceId,
       user_id: context.userId,
