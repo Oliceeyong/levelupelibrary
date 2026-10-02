@@ -63,7 +63,7 @@ export async function settlePayment(reference: string) {
     .insert({ code, kind, user_id: pay.user_id, source: "paystack" })
     .select("id")
     .single();
-  await supabaseAdmin.from("payments").update({ access_code_id: codeRow?.id }).eq("id", pay.id);
+  await supabaseAdmin.from("payments").update({ access_code_id: codeRow?.id ?? null }).eq("id", pay.id);
   await supabaseAdmin.from("notifications").insert({
     user_id: pay.user_id,
     title: "Payment successful",
