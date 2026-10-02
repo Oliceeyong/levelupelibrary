@@ -51,3 +51,9 @@
 - One-to-one WebRTC audio/video calls (dm_calls + dm_call_signals) with ringing/answer/decline/end
 - Notifications clickable -> /messages?thread=<id>
 - Pending: admin account promotion (awaiting which account), TURN server for restrictive networks
+
+## Current requests
+- [x] Admin role assigned to the owner account
+- [ ] Paystack: memberships + single-item purchases (blocked: Paystack secret key)
+- [ ] Real outside email sending (blocked: owner's domain setup); receiving outside mail not supported by built-in email
+- [ ] Admin screens for contributions & withdrawals, library publishing upgrade, access codes
