@@ -8,6 +8,13 @@
       "when": 1790930856642,
       "tag": "0000_paystack_access_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791219453826,
+      "tag": "0001_resource_formats_comments_chief_admin",
+      "breakpoints": true
     }
   ]
 }
