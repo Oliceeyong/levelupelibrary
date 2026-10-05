@@ -168,10 +168,12 @@ export const adminGrantCode = createServerFn({ method: "POST" })
       message: `An administrator gave you a ${data.kind.replace("_", "-")} access code: ${code}.`,
       type: "payment",
     });
-    await supabaseAdmin.from("audit_logs").insert({
-      user_id: context.userId,
+    await supabaseAdmin.from("admin_audit_logs").insert({
+      admin_id: context.userId,
       action: "access_code_granted",
-      details: { kind: data.kind, target: user.id },
+      target_type: "profile",
+      target_id: user.id,
+      metadata: { kind: data.kind },
     });
     return { code };
   });
@@ -186,10 +188,12 @@ export const adminSetCodeStatus = createServerFn({ method: "POST" })
     if (data.status !== "active" && data.status !== "revoked") throw new Error("Invalid status");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("access_codes").update({ status: data.status }).eq("id", data.id);
-    await supabaseAdmin.from("audit_logs").insert({
-      user_id: context.userId,
+    await supabaseAdmin.from("admin_audit_logs").insert({
+      admin_id: context.userId,
       action: `access_code_${data.status}`,
-      details: { code_id: data.id },
+      target_type: "access_code",
+      target_id: data.id,
+      metadata: {},
     });
     return { ok: true };
   });
