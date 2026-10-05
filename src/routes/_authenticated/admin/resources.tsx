@@ -1,9 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { adminDeleteResource, adminListResources, adminUploadResource } from "@/lib/admin.functions";
+import { adminDeleteResource, adminListResources } from "@/lib/admin.functions";
+import { adminCreateResourceUpload, adminFinalizeResource } from "@/lib/resource-upload.functions";
+import { ACCEPT_ATTR, checkResourceFile } from "@/lib/resource-formats";
+import { uploadWithProgress } from "@/lib/direct-upload";
+import { Progress } from "@/components/ui/progress";
 import { listCategories } from "@/lib/library.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,11 +47,15 @@ type ResourceRow = {
 function AdminResources() {
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
-  const [type, setType] = useState("document");
+  const [progress, setProgress] = useState<number | null>(null);
+  const [stage, setStage] = useState("");
+  const [fileError, setFileError] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState("none");
+  const abortRef = useRef<AbortController | null>(null);
 
   const listFn = useServerFn(adminListResources);
-  const uploadFn = useServerFn(adminUploadResource);
+  const prepareFn = useServerFn(adminCreateResourceUpload);
+  const finalizeFn = useServerFn(adminFinalizeResource);
   const deleteFn = useServerFn(adminDeleteResource);
   const categoriesFn = useServerFn(listCategories);
 
@@ -63,22 +71,80 @@ function AdminResources() {
     onError: (e: Error) => toast.error(e.message || "Could not delete resource"),
   });
 
+  function checkPicked(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (!f) return setFileError(null);
+    const r = checkResourceFile(f.name, f.type, f.size);
+    setFileError(r.ok ? null : r.error);
+  }
+
   async function upload(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const fd = new FormData(form);
-    fd.set("resource_type", type);
-    if (categoryId !== "none") fd.set("category_id", categoryId);
+    const file = fd.get("file");
+    const cover = fd.get("cover");
+    if (!(file instanceof File) || file.size === 0) return toast.error("Choose a file");
+    const local = checkResourceFile(file.name, file.type, file.size);
+    if (!local.ok) return toast.error(local.error);
+    const coverFile = cover instanceof File && cover.size > 0 ? cover : null;
+
     setUploading(true);
+    setProgress(0);
+    setStage("Preparing…");
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     try {
-      await uploadFn({ data: fd });
-      toast.success("Resource uploaded");
+      const slot = await prepareFn({
+        data: {
+          file: { name: file.name, type: file.type, size: file.size },
+          cover: coverFile ? { name: coverFile.name, type: coverFile.type, size: coverFile.size } : null,
+        },
+      });
+      setStage("Uploading…");
+      const total = file.size + (coverFile?.size ?? 0);
+      let fileDone = 0;
+      let coverDone = 0;
+      const report = () => setProgress((fileDone + coverDone) / total);
+      await Promise.all([
+        uploadWithProgress(slot.file.signedUrl, file, slot.mime, (f) => {
+          fileDone = f * file.size;
+          report();
+        }, ctrl.signal),
+        slot.cover && coverFile
+          ? uploadWithProgress(slot.cover.signedUrl, coverFile, slot.cover.mime, (f) => {
+              coverDone = f * coverFile.size;
+              report();
+            }, ctrl.signal)
+          : Promise.resolve(),
+      ]);
+      setStage("Saving…");
+      await finalizeFn({
+        data: {
+          resourceId: slot.resourceId,
+          filePath: slot.file.path,
+          coverPath: slot.cover?.path ?? null,
+          fileName: file.name,
+          fileType: file.type,
+          fileSize: file.size,
+          title: String(fd.get("title") ?? ""),
+          author: String(fd.get("author") ?? ""),
+          description: String(fd.get("description") ?? ""),
+          categoryId: categoryId !== "none" ? categoryId : null,
+          isPublished: true,
+        },
+      });
+      toast.success("Resource uploaded and published");
       form.reset();
+      setCategoryId("none");
       queryClient.invalidateQueries({ queryKey: ["admin-resources"] });
     } catch (err) {
       toast.error((err as Error).message || "Upload failed");
     } finally {
       setUploading(false);
+      setProgress(null);
+      setStage("");
+      abortRef.current = null;
     }
   }
 
@@ -104,20 +170,7 @@ function AdminResources() {
             <Label htmlFor="author">Author</Label>
             <Input id="author" name="author" />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="type">Type</Label>
-            <Select value={type} onValueChange={setType}>
-              <SelectTrigger id="type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="document">Document</SelectItem>
-                <SelectItem value="video">Video</SelectItem>
-                <SelectItem value="image">Image</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="category">Category</Label>
             <Select value={categoryId} onValueChange={setCategoryId}>
               <SelectTrigger id="category">
@@ -141,16 +194,38 @@ function AdminResources() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="file">File</Label>
-            <Input id="file" name="file" type="file" required />
+            <Input id="file" name="file" type="file" required accept={ACCEPT_ATTR} onChange={checkPicked} />
+            {fileError ? (
+              <p className="text-xs text-destructive">{fileError}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                PDF, Word, PowerPoint, Excel, TXT/CSV, EPUB, images, audio, video, ZIP. Up to 2 GB (videos 5 GB).
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="cover">Cover image (optional)</Label>
-            <Input id="cover" name="cover" type="file" accept="image/*" />
+            <Input id="cover" name="cover" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
           </div>
         </div>
-        <Button type="submit" disabled={uploading}>
-          {uploading ? "Uploading…" : "Upload resource"}
-        </Button>
+        {progress !== null && (
+          <div className="space-y-1">
+            <Progress value={Math.round(progress * 100)} />
+            <p className="text-xs text-muted-foreground">
+              {stage} {stage === "Uploading…" ? `${Math.round(progress * 100)}%` : ""}
+            </p>
+          </div>
+        )}
+        <div className="flex gap-2">
+          <Button type="submit" disabled={uploading || !!fileError}>
+            {uploading ? stage || "Uploading…" : "Upload resource"}
+          </Button>
+          {uploading && (
+            <Button type="button" variant="outline" onClick={() => abortRef.current?.abort()}>
+              Cancel
+            </Button>
+          )}
+        </div>
       </form>
 
       <section>
