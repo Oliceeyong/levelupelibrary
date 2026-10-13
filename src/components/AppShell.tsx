@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import type { ReactNode } from "react";
 import {
   BookOpen,
+  CreditCard,
   Download,
   Gift,
   Heart,
@@ -35,6 +36,7 @@ const memberLinks = [
   { to: "/favorites", label: "Favorites", icon: Heart },
   { to: "/downloads", label: "My downloads", icon: Download },
   { to: "/rewards", label: "Contribute & rewards", icon: Gift },
+  { to: "/membership", label: "Membership", icon: CreditCard },
   { to: "/profile", label: "Profile", icon: User },
 ] as const;
 
@@ -43,6 +45,8 @@ const adminLinks = [
   { to: "/admin/users", label: "Users & groups", icon: Shield },
   { to: "/admin/resources", label: "Resources", icon: BookOpen },
   { to: "/admin/requests", label: "Requests", icon: Download },
+  { to: "/admin/payments", label: "Payments & codes", icon: CreditCard },
+  { to: "/admin/rewards", label: "Contributions", icon: Gift },
   { to: "/admin/ai", label: "AI settings", icon: Sparkles },
 ] as const;
 
