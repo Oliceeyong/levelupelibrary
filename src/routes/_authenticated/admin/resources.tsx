@@ -84,9 +84,9 @@ function AdminResources() {
     const fd = new FormData(form);
     const file = fd.get("file");
     const cover = fd.get("cover");
-    if (!(file instanceof File) || file.size === 0) return toast.error("Choose a file");
+    if (!(file instanceof File) || file.size === 0) { toast.error("Choose a file"); return; }
     const local = checkResourceFile(file.name, file.type, file.size);
-    if (!local.ok) return toast.error(local.error);
+    if (!local.ok) { toast.error(local.error); return; }
     const coverFile = cover instanceof File && cover.size > 0 ? cover : null;
 
     setUploading(true);

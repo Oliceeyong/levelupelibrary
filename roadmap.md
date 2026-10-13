@@ -37,7 +37,7 @@
 - [x] In-app viewing of published resources (download still permission-gated)
 - [x] "My AI creations" gallery for generated images/videos
 - [x] Contribute to LEVELUP + Rewards (points, bank withdrawal requests) — member side
-- [ ] Admin screens for contributions & withdrawals (server functions ready)
+- [x] Admin screens for contributions & withdrawals
 - [ ] Library publishing upgrade, categories, "SHARE YOUR THOUGHTS"
 - [ ] Access codes, membership tiers, payments & approval emails
 - [ ] Long-form (20 min) AI video stitching
@@ -54,6 +54,6 @@
 
 ## Current requests
 - [x] Admin role assigned to the owner account
-- [ ] Paystack: memberships + single-item purchases (blocked: Paystack secret key)
+- [x] Paystack membership page + admin payments & access codes (webhook URL to be added in Paystack dashboard)
 - [ ] Real outside email sending (blocked: owner's domain setup); receiving outside mail not supported by built-in email
 - [ ] Admin screens for contributions & withdrawals, library publishing upgrade, access codes
