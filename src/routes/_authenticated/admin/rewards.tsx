@@ -82,10 +82,10 @@ function AdminRewards() {
                         <Button size="sm" onClick={() => {
                           const v = prompt("Points to award (leave blank for default)");
                           if (v === null) return;
-                          decideC.mutate({ id: c.id, approve: true, points: v.trim() ? Number(v) : undefined });
+                          decideC.mutate({ id: c.id, approve: true, ...(v.trim() ? { points: Number(v) } : {}) });
                         }}>Approve</Button>
                         <Button size="sm" variant="outline" onClick={() => {
-                          const note = prompt("Reason (optional)") ?? undefined;
+                          const note = prompt("Reason (optional)") ?? "";
                           decideC.mutate({ id: c.id, approve: false, note });
                         }}>Reject</Button>
                       </>
@@ -117,7 +117,7 @@ function AdminRewards() {
                     <span className="ml-auto flex gap-2">
                       <Button size="sm" onClick={() => decideW.mutate({ id: w.id, action: "paid" })}>Mark paid</Button>
                       <Button size="sm" variant="outline" onClick={() => {
-                        const note = prompt("Reason (optional)") ?? undefined;
+                        const note = prompt("Reason (optional)") ?? "";
                         decideW.mutate({ id: w.id, action: "rejected", note });
                       }}>Decline</Button>
                     </span>
