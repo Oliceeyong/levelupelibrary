@@ -3,7 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { adminDeleteResource, adminListResources } from "@/lib/admin.functions";
+import {
+  adminDeleteResource,
+  adminListResources,
+  type AdminResourceRow,
+} from "@/lib/admin.functions";
 import { adminCreateResourceUpload, adminFinalizeResource } from "@/lib/resource-upload.functions";
 import { ACCEPT_ATTR, checkResourceFile } from "@/lib/resource-formats";
 import { uploadWithProgress } from "@/lib/direct-upload";
@@ -35,14 +39,7 @@ export const Route = createFileRoute("/_authenticated/admin/resources")({
   component: AdminResources,
 });
 
-type ResourceRow = {
-  id: string;
-  title: string;
-  author: string | null;
-  resource_type: string;
-  is_published: boolean;
-  created_at: string;
-};
+type ResourceRow = AdminResourceRow;
 
 function AdminResources() {
   const queryClient = useQueryClient();
@@ -84,9 +81,15 @@ function AdminResources() {
     const fd = new FormData(form);
     const file = fd.get("file");
     const cover = fd.get("cover");
-    if (!(file instanceof File) || file.size === 0) { toast.error("Choose a file"); return; }
+    if (!(file instanceof File) || file.size === 0) {
+      toast.error("Choose a file");
+      return;
+    }
     const local = checkResourceFile(file.name, file.type, file.size);
-    if (!local.ok) { toast.error(local.error); return; }
+    if (!local.ok) {
+      toast.error(local.error);
+      return;
+    }
     const coverFile = cover instanceof File && cover.size > 0 ? cover : null;
 
     setUploading(true);
@@ -98,7 +101,9 @@ function AdminResources() {
       const slot = await prepareFn({
         data: {
           file: { name: file.name, type: file.type, size: file.size },
-          cover: coverFile ? { name: coverFile.name, type: coverFile.type, size: coverFile.size } : null,
+          cover: coverFile
+            ? { name: coverFile.name, type: coverFile.type, size: coverFile.size }
+            : null,
         },
       });
       setStage("Uploading…");
@@ -107,15 +112,27 @@ function AdminResources() {
       let coverDone = 0;
       const report = () => setProgress((fileDone + coverDone) / total);
       await Promise.all([
-        uploadWithProgress(slot.file.signedUrl, file, slot.mime, (f) => {
-          fileDone = f * file.size;
-          report();
-        }, ctrl.signal),
+        uploadWithProgress(
+          slot.file.signedUrl,
+          file,
+          slot.mime,
+          (f) => {
+            fileDone = f * file.size;
+            report();
+          },
+          ctrl.signal,
+        ),
         slot.cover && coverFile
-          ? uploadWithProgress(slot.cover.signedUrl, coverFile, slot.cover.mime, (f) => {
-              coverDone = f * coverFile.size;
-              report();
-            }, ctrl.signal)
+          ? uploadWithProgress(
+              slot.cover.signedUrl,
+              coverFile,
+              slot.cover.mime,
+              (f) => {
+                coverDone = f * coverFile.size;
+                report();
+              },
+              ctrl.signal,
+            )
           : Promise.resolve(),
       ]);
       setStage("Saving…");
@@ -131,6 +148,11 @@ function AdminResources() {
           author: String(fd.get("author") ?? ""),
           description: String(fd.get("description") ?? ""),
           categoryId: categoryId !== "none" ? categoryId : null,
+          tags: String(fd.get("tags") ?? "")
+            .split(",")
+            .map((tag) => tag.trim())
+            .filter(Boolean)
+            .slice(0, 20),
           isPublished: true,
         },
       });
@@ -191,21 +213,41 @@ function AdminResources() {
           <Label htmlFor="description">Description</Label>
           <Textarea id="description" name="description" rows={3} />
         </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="tags">Tags</Label>
+          <Input id="tags" name="tags" placeholder="Separate tags with commas" />
+          <p className="text-xs text-muted-foreground">
+            Up to 20 tags; each tag can be 50 characters.
+          </p>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="file">File</Label>
-            <Input id="file" name="file" type="file" required accept={ACCEPT_ATTR} onChange={checkPicked} />
+            <Input
+              id="file"
+              name="file"
+              type="file"
+              required
+              accept={ACCEPT_ATTR}
+              onChange={checkPicked}
+            />
             {fileError ? (
               <p className="text-xs text-destructive">{fileError}</p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                PDF, Word, PowerPoint, Excel, TXT/CSV, EPUB, images, audio, video, ZIP. Up to 2 GB (videos 5 GB).
+                PDF, Word, PowerPoint, Excel, TXT/CSV, EPUB, images, audio, video, ZIP. Up to 2 GB
+                (videos 5 GB).
               </p>
             )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="cover">Cover image (optional)</Label>
-            <Input id="cover" name="cover" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+            <Input
+              id="cover"
+              name="cover"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+            />
           </div>
         </div>
         {progress !== null && (
@@ -241,6 +283,15 @@ function AdminResources() {
                   <p className="text-xs text-muted-foreground">
                     {r.author || "Unknown author"} · {r.resource_type}
                   </p>
+                  {r.tags?.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {r.tags.map((tag) => (
+                        <Badge key={tag} variant="outline">
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <Badge variant={r.is_published ? "default" : "secondary"}>
                   {r.is_published ? "published" : "draft"}

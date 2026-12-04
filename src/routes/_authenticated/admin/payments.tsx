@@ -38,13 +38,20 @@ function AdminPayments() {
   const [kind, setKind] = useState<"premium" | "lifetime" | "one_time">("premium");
 
   const savePrices = useMutation({
-    mutationFn: (v: { premium: number; one_time: number }) => pricesFn({ data: v }),
-    onSuccess: () => { toast.success("Prices saved"); refresh(); },
+    mutationFn: (v: { premium: number | null; one_time: number }) => pricesFn({ data: v }),
+    onSuccess: () => {
+      toast.success("Prices saved");
+      refresh();
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const grant = useMutation({
     mutationFn: () => grantFn({ data: { email, kind } }),
-    onSuccess: (r) => { toast.success(`Code ${r.code} granted`); setEmail(""); refresh(); },
+    onSuccess: (r) => {
+      toast.success(`Code ${r.code} granted`);
+      setEmail("");
+      refresh();
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const setStatus = useMutation({
@@ -65,23 +72,44 @@ function AdminPayments() {
         onSubmit={(e) => {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
-          savePrices.mutate({ premium: Number(fd.get("premium")), one_time: Number(fd.get("one_time")) });
+          const premiumValue = String(fd.get("premium") ?? "").trim();
+          savePrices.mutate({
+            premium: premiumValue === "" ? null : Number(premiumValue),
+            one_time: Number(fd.get("one_time")),
+          });
         }}
       >
-        <label className="text-sm">Premium price (₦)
-          <Input name="premium" type="number" defaultValue={prices.premium} min={100} />
+        <label className="text-sm">
+          Premium price (₦)
+          <Input
+            name="premium"
+            type="number"
+            defaultValue={prices.premium ?? ""}
+            min={100}
+            placeholder="TBD"
+          />
+          <span className="mt-1 block text-xs text-muted-foreground">
+            Leave blank to keep the price unpublished.
+          </span>
         </label>
-        <label className="text-sm">One-time price (₦)
+        <label className="text-sm">
+          One-time price (₦)
           <Input name="one_time" type="number" defaultValue={prices.one_time} min={100} />
         </label>
-        <Button type="submit" disabled={savePrices.isPending}>Save prices</Button>
+        <Button type="submit" disabled={savePrices.isPending}>
+          Save prices
+        </Button>
       </form>
 
       <form
         className="surface-panel grid gap-3 p-5 md:grid-cols-[1fr_auto_auto] md:items-end"
-        onSubmit={(e) => { e.preventDefault(); if (email) grant.mutate(); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (email) grant.mutate();
+        }}
       >
-        <label className="text-sm">Give a code to member (email)
+        <label className="text-sm">
+          Give a code to member (email)
           <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required />
         </label>
         <select
@@ -93,7 +121,9 @@ function AdminPayments() {
           <option value="lifetime">Lifetime</option>
           <option value="one_time">One-time</option>
         </select>
-        <Button type="submit" disabled={grant.isPending}>Grant code</Button>
+        <Button type="submit" disabled={grant.isPending}>
+          Grant code
+        </Button>
       </form>
 
       <section>
@@ -104,11 +134,27 @@ function AdminPayments() {
               <span className="font-mono">{c.code}</span>
               <Badge variant="secondary">{c.kind}</Badge>
               <Badge variant={c.status === "active" ? "default" : "outline"}>{c.status}</Badge>
-              <span className="text-muted-foreground">{c.owner?.email ?? "—"} · {c.source}</span>
+              <span className="text-muted-foreground">
+                {c.owner?.email ?? "—"} · {c.source}
+              </span>
               {c.status === "active" ? (
-                <Button size="sm" variant="outline" className="ml-auto" onClick={() => setStatus.mutate({ id: c.id, status: "revoked" })}>Revoke</Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="ml-auto"
+                  onClick={() => setStatus.mutate({ id: c.id, status: "revoked" })}
+                >
+                  Revoke
+                </Button>
               ) : c.status === "revoked" ? (
-                <Button size="sm" variant="outline" className="ml-auto" onClick={() => setStatus.mutate({ id: c.id, status: "active" })}>Restore</Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="ml-auto"
+                  onClick={() => setStatus.mutate({ id: c.id, status: "active" })}
+                >
+                  Restore
+                </Button>
               ) : null}
             </li>
           ))}
@@ -119,13 +165,26 @@ function AdminPayments() {
         <h2 className="text-lg font-semibold">Payments ({payments.length})</h2>
         <ul className="mt-3 space-y-2">
           {payments.map((p) => {
-            const who = (p as unknown as { profiles?: { full_name: string; email: string } | null }).profiles;
+            const who = (p as unknown as { profiles?: { full_name: string; email: string } | null })
+              .profiles;
             return (
-              <li key={p.id} className="surface-panel flex flex-wrap items-center gap-3 p-3 text-sm">
-                <span>{who?.full_name ?? "Member"} <span className="text-muted-foreground">{who?.email}</span></span>
-                <span>{p.product} · ₦{(Number(p.amount_kobo) / 100).toLocaleString()}</span>
-                <span className="text-muted-foreground">{new Date(p.created_at).toLocaleString()}</span>
-                <Badge className="ml-auto" variant={p.status === "success" ? "default" : "outline"}>{p.status}</Badge>
+              <li
+                key={p.id}
+                className="surface-panel flex flex-wrap items-center gap-3 p-3 text-sm"
+              >
+                <span>
+                  {who?.full_name ?? "Member"}{" "}
+                  <span className="text-muted-foreground">{who?.email}</span>
+                </span>
+                <span>
+                  {p.product} · ₦{(Number(p.amount_kobo) / 100).toLocaleString()}
+                </span>
+                <span className="text-muted-foreground">
+                  {new Date(p.created_at).toLocaleString()}
+                </span>
+                <Badge className="ml-auto" variant={p.status === "success" ? "default" : "outline"}>
+                  {p.status}
+                </Badge>
               </li>
             );
           })}

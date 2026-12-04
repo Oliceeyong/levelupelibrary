@@ -5,13 +5,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * Only capabilities the configured provider really supports are exposed —
  * the UI reads these values so it can never offer an unsupported option.
  */
-export const IMAGE_PROVIDER = process.env["IMAGE_PROVIDER"] ?? "lovable-gateway";
-export const IMAGE_MODEL = process.env["IMAGE_MODEL"] ?? "openai/gpt-image-2";
+export const IMAGE_PROVIDER = "vercel-ai-gateway";
+export const IMAGE_MODEL = process.env["IMAGE_MODEL"] ?? "openai/gpt-image-2.6-flare";
 export const VIDEO_PROVIDER = process.env["VIDEO_PROVIDER"] ?? "lovable-gateway";
 export const VIDEO_MODEL = process.env["VIDEO_MODEL"] ?? "google/gemini-omni-1.1-flash";
 
-/** gpt-image-2 only accepts these sizes. */
-export const IMAGE_SIZES: Record<string, string> = {
+/** Output sizes used for supported library image aspect ratios. */
+export const IMAGE_SIZES: Record<string, `${number}x${number}`> = {
   "1:1": "1024x1024",
   "16:9": "1536x1024",
   "9:16": "1024x1536",

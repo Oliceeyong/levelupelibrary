@@ -1,6 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+export type AdminResourceRow = {
+  id: string;
+  title: string;
+  author: string | null;
+  resource_type: string;
+  is_published: boolean;
+  is_featured: boolean;
+  created_at: string;
+  category_id: string | null;
+  tags: string[];
+};
+
 export type AdminUser = {
   id: string;
   full_name: string;
@@ -12,6 +24,7 @@ export type AdminUser = {
   occupation: string | null;
   role: string;
   status: string;
+  is_chief_admin: boolean;
   created_at: string;
   groups: { id: string; name: string }[];
   download_count: number;
@@ -56,9 +69,11 @@ export const adminListUsers = createServerFn({ method: "POST" })
     const { data: memberships } = await supabaseAdmin
       .from("group_members")
       .select("user_id, group_id, groups(id, name)");
-    const { data: history } = await supabaseAdmin
-      .from("download_history")
-      .select("user_id");
+    const { data: chiefAdmins } = await supabaseAdmin.from("chief_admins").select("user_id");
+    const chiefAdminIds = new Set(
+      (chiefAdmins ?? []).map((row: { user_id: string }) => row.user_id),
+    );
+    const { data: history } = await supabaseAdmin.from("download_history").select("user_id");
 
     const counts = new Map<string, number>();
     for (const row of history ?? []) {
@@ -67,6 +82,7 @@ export const adminListUsers = createServerFn({ method: "POST" })
 
     let users: AdminUser[] = (profiles ?? []).map((p: Record<string, unknown>) => ({
       ...(p as unknown as AdminUser),
+      is_chief_admin: chiefAdminIds.has(String(p["id"])),
       groups: (memberships ?? [])
         .filter((m: { user_id: string }) => m.user_id === p["id"])
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -86,8 +102,13 @@ export const adminListUsers = createServerFn({ method: "POST" })
       unspecified: users.filter((u) => !u["gender"]).length,
       suspended: users.filter((u) => u["status"] === "suspended").length,
     };
+    const { data: chiefAdmin } = await supabaseAdmin
+      .from("chief_admins")
+      .select("user_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
 
-    return { users, stats };
+    return { users, stats, canManageRoles: Boolean(chiefAdmin), currentUserId: context.userId };
   });
 
 export const adminSetUserStatus = createServerFn({ method: "POST" })
@@ -96,12 +117,21 @@ export const adminSetUserStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertUuid, logAudit, HttpError } = await import("./guards.server");
     assertUuid(data.userId, "user id");
-    if (!["active", "suspended"].includes(data.status))
-      throw new HttpError(400, "Invalid status");
+    if (!["active", "suspended"].includes(data.status)) throw new HttpError(400, "Invalid status");
     const { profile, supabaseAdmin } = await adminContext(context.supabase, context.userId);
     if (data.userId === profile.id) throw new HttpError(400, "You cannot change your own status");
+    const { data: targetChief } = await supabaseAdmin
+      .from("chief_admins")
+      .select("user_id")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (targetChief) throw new HttpError(400, "Chief Admin account status is protected");
 
-    await supabaseAdmin.from("profiles").update({ status: data.status }).eq("id", data.userId);
+    const { error: updateError } = await supabaseAdmin
+      .from("profiles")
+      .update({ status: data.status })
+      .eq("id", data.userId);
+    if (updateError) throw new HttpError(500, "Could not update account status");
     await logAudit(
       supabaseAdmin,
       profile.id,
@@ -114,16 +144,35 @@ export const adminSetUserStatus = createServerFn({ method: "POST" })
 
 export const adminSetUserRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { userId: string; role: "user" | "admin"; confirm?: boolean }) => input)
+  .inputValidator((input: { userId: string; role: "user" | "admin" }) => input)
   .handler(async ({ data, context }) => {
-    const { assertUuid, logAudit, HttpError } = await import("./guards.server");
+    const { assertUuid, logAudit, HttpError, requireChiefAdmin } = await import("./guards.server");
     assertUuid(data.userId, "user id");
     if (!["user", "admin"].includes(data.role)) throw new HttpError(400, "Invalid role");
-    const { profile, supabaseAdmin } = await adminContext(context.supabase, context.userId);
-    if (data.userId === profile.id && data.role !== "admin" && !data.confirm) {
-      throw new HttpError(400, "Confirmation required to remove your own admin access");
+    const profile = await requireChiefAdmin(context.supabase, context.userId);
+    if (data.userId === profile.id && data.role !== "admin") {
+      throw new HttpError(400, "You cannot remove your own Chief Admin access");
     }
-    await supabaseAdmin.from("profiles").update({ role: data.role }).eq("id", data.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: target, error: targetError } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("id", data.userId)
+      .maybeSingle();
+    if (targetError || !target) throw new HttpError(404, "User not found");
+    const { data: targetChief } = await supabaseAdmin
+      .from("chief_admins")
+      .select("user_id")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (targetChief && data.role !== "admin") {
+      throw new HttpError(400, "Chief Admin access cannot be removed here");
+    }
+    const { error: updateError } = await supabaseAdmin
+      .from("profiles")
+      .update({ role: data.role })
+      .eq("id", data.userId);
+    if (updateError) throw new HttpError(500, "Could not update the user role");
     await logAudit(supabaseAdmin, profile.id, "role_changed", "profile", data.userId, {
       role: data.role,
     });
@@ -157,7 +206,9 @@ export const adminCreateGroup = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error) throw new HttpError(400, "A group with that name already exists");
-    await logAudit(supabaseAdmin, profile.id, "group_created", "group", group?.id ?? null, { name });
+    await logAudit(supabaseAdmin, profile.id, "group_created", "group", group?.id ?? null, {
+      name,
+    });
     return { ok: true };
   });
 
@@ -172,7 +223,10 @@ export const adminSetGroupMembership = createServerFn({ method: "POST" })
     if (data.member) {
       await supabaseAdmin
         .from("group_members")
-        .upsert({ user_id: data.userId, group_id: data.groupId }, { onConflict: "group_id,user_id" });
+        .upsert(
+          { user_id: data.userId, group_id: data.groupId },
+          { onConflict: "group_id,user_id" },
+        );
     } else {
       await supabaseAdmin
         .from("group_members")
@@ -236,7 +290,14 @@ export const adminGetResourceAccess = createServerFn({ method: "POST" })
           ? "Specific Users"
           : "Nobody";
 
-    return { resource, permissions: list, requests: requests ?? [], groups: groups ?? [], users: users ?? [], mode };
+    return {
+      resource,
+      permissions: list,
+      requests: requests ?? [],
+      groups: groups ?? [],
+      users: users ?? [],
+      mode,
+    };
   });
 
 export const adminGrantPermission = createServerFn({ method: "POST" })
@@ -291,7 +352,13 @@ export const adminRevokePermission = createServerFn({ method: "POST" })
     assertUuid(data.permissionId, "permission id");
     const { profile, supabaseAdmin } = await adminContext(context.supabase, context.userId);
     await supabaseAdmin.from("download_permissions").delete().eq("id", data.permissionId);
-    await logAudit(supabaseAdmin, profile.id, "permission_revoked", "permission", data.permissionId);
+    await logAudit(
+      supabaseAdmin,
+      profile.id,
+      "permission_revoked",
+      "permission",
+      data.permissionId,
+    );
     return { ok: true };
   });
 
@@ -342,7 +409,8 @@ export const adminReviewRequest = createServerFn({ method: "POST" })
 
     await supabaseAdmin.from("notifications").insert({
       user_id: request.user_id,
-      title: data.decision === "approved" ? "Download request approved" : "Download request reviewed",
+      title:
+        data.decision === "approved" ? "Download request approved" : "Download request reviewed",
       message:
         data.decision === "approved"
           ? "Your download request has been approved."
@@ -368,10 +436,12 @@ export const adminListResources = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await adminContext(context.supabase, context.userId);
     const { data } = await supabaseAdmin
       .from("resources")
-      .select("id, title, author, resource_type, is_published, is_featured, created_at, category_id")
+      .select(
+        "id, title, author, resource_type, is_published, is_featured, created_at, category_id, tags",
+      )
       .order("created_at", { ascending: false })
       .limit(500);
-    return data ?? [];
+    return (data ?? []) as unknown as AdminResourceRow[];
   });
 
 /** Validates the upload server-side, then stores it under a UUID-based path. */
@@ -382,9 +452,8 @@ export const adminUploadResource = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data, context }) => {
-    const { ALLOWED_MIME, BUCKET_FOR_TYPE, safeStoragePath, logAudit, HttpError } = await import(
-      "./guards.server"
-    );
+    const { ALLOWED_MIME, BUCKET_FOR_TYPE, safeStoragePath, logAudit, HttpError } =
+      await import("./guards.server");
     const { profile, supabaseAdmin } = await adminContext(context.supabase, context.userId);
 
     const title = String(data.get("title") ?? "").trim();
@@ -401,11 +470,16 @@ export const adminUploadResource = createServerFn({ method: "POST" })
 
     // signature check where practical
     const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-    const sig = Array.from(head).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const sig = Array.from(head)
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
     if (resourceType === "pdf" && !sig.startsWith("25504446")) {
       throw new HttpError(400, "File does not look like a PDF");
     }
-    if (resourceType === "image" && !(sig.startsWith("ffd8ff") || sig.startsWith("89504e47") || sig.includes("52494646"))) {
+    if (
+      resourceType === "image" &&
+      !(sig.startsWith("ffd8ff") || sig.startsWith("89504e47") || sig.includes("52494646"))
+    ) {
       throw new HttpError(400, "File does not look like an image");
     }
 
@@ -420,7 +494,10 @@ export const adminUploadResource = createServerFn({ method: "POST" })
 
     let coverPath: string | null = null;
     if (cover instanceof File && cover.size > 0) {
-      if (!ALLOWED_MIME["image"]!.types.includes(cover.type) || cover.size > ALLOWED_MIME["image"]!.maxBytes) {
+      if (
+        !ALLOWED_MIME["image"]!.types.includes(cover.type) ||
+        cover.size > ALLOWED_MIME["image"]!.maxBytes
+      ) {
         throw new HttpError(400, "Unsupported cover image");
       }
       coverPath = safeStoragePath(resourceId, cover.name);
@@ -446,7 +523,9 @@ export const adminUploadResource = createServerFn({ method: "POST" })
     });
     if (error) throw new HttpError(500, "Could not save resource");
 
-    await logAudit(supabaseAdmin, profile.id, "resource_uploaded", "resource", resourceId, { title });
+    await logAudit(supabaseAdmin, profile.id, "resource_uploaded", "resource", resourceId, {
+      title,
+    });
     return { ok: true, id: resourceId };
   });
 
@@ -495,8 +574,9 @@ export const adminDashboardStats = createServerFn({ method: "GET" })
       users: p.length,
       male: p.filter((r: { gender: string | null }) => r.gender === "male").length,
       female: p.filter((r: { gender: string | null }) => r.gender === "female").length,
-      prefer_not_to_say: p.filter((r: { gender: string | null }) => r.gender === "prefer_not_to_say")
-        .length,
+      prefer_not_to_say: p.filter(
+        (r: { gender: string | null }) => r.gender === "prefer_not_to_say",
+      ).length,
       suspended: p.filter((r: { status: string }) => r.status === "suspended").length,
       resources: (resources ?? []).length,
       published: (resources ?? []).filter((r: { is_published: boolean }) => r.is_published).length,

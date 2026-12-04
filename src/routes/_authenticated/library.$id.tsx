@@ -13,12 +13,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ResourceDiscussion } from "@/components/ResourceDiscussion";
 
 export const Route = createFileRoute("/_authenticated/library/$id")({
   head: () => ({
     meta: [
       { title: "Resource — LEVELUP E-Library" },
-      { name: "description", content: "Resource details and download access in LEVELUP E-Library." },
+      {
+        name: "description",
+        content: "Resource details and download access in LEVELUP E-Library.",
+      },
       { property: "og:title", content: "Resource — LEVELUP E-Library" },
       { property: "og:description", content: "Resource details and controlled download access." },
     ],
@@ -87,35 +91,59 @@ function ResourcePage() {
           {new Date(resource.created_at as string).toLocaleDateString()}
         </p>
         <p className="mt-5 whitespace-pre-wrap text-sm leading-relaxed">{resource.description}</p>
+        {resource.tags?.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2" aria-label="Resource tags">
+            {resource.tags.map((tag: string) => (
+              <Badge key={tag} variant="outline">
+                {tag}
+              </Badge>
+            ))}
+          </div>
+        )}
 
         <div className="mt-8 flex flex-wrap gap-3">
           {canDownload ? (
             <Button onClick={() => download.mutate()} disabled={download.isPending}>
-              <Download className="mr-2 h-4 w-4" />
-              {download.isPending ? "Preparing…" : "Download"}
-            </Button>
-          ) : requestStatus === "pending" ? (
-            <Button disabled variant="secondary">
-              <Lock className="mr-2 h-4 w-4" /> Request pending review
+              <Download data-icon="inline-start" />
+              {download.isPending ? "Preparing…" : "DOWNLOAD CONTENT"}
             </Button>
           ) : (
-            <Button onClick={() => askAccess.mutate()} disabled={askAccess.isPending}>
-              <Lock className="mr-2 h-4 w-4" /> Request download access
+            <Button asChild>
+              <Link to="/membership">
+                <Lock data-icon="inline-start" /> DOWNLOAD CONTENT
+              </Link>
             </Button>
           )}
+          {!canDownload && requestStatus === "pending" ? (
+            <Button disabled variant="secondary">
+              Request pending review
+            </Button>
+          ) : !canDownload ? (
+            <Button
+              variant="outline"
+              onClick={() => askAccess.mutate()}
+              disabled={askAccess.isPending}
+            >
+              Request download access
+            </Button>
+          ) : null}
           <Button variant="outline" onClick={() => favorite.mutate()}>
-            <Heart className={isFavorite ? "mr-2 h-4 w-4 fill-current text-accent" : "mr-2 h-4 w-4"} />
+            <Heart
+              data-icon="inline-start"
+              className={isFavorite ? "fill-current text-accent" : ""}
+            />
             {isFavorite ? "Saved" : "Save"}
           </Button>
         </div>
 
-        <ResourceViewer id={id} kind={resource.resource_type as string} />
+        <ResourceViewer id={id} kind={resource.resource_type as string} title={resource.title} />
+        <ResourceDiscussion resourceId={id} />
       </div>
     </div>
   );
 }
 
-function ResourceViewer({ id, kind }: { id: string; kind: string }) {
+function ResourceViewer({ id, kind, title }: { id: string; kind: string; title: string }) {
   const viewFn = useServerFn(getResourceViewUrl);
   const [open, setOpen] = useState(false);
   const { data, isLoading } = useQuery({
@@ -140,17 +168,39 @@ function ResourceViewer({ id, kind }: { id: string; kind: string }) {
         <div className="mt-4">
           {isLoading && <Skeleton className="h-72 w-full rounded-lg" />}
           {data?.url && kind === "video" && (
-            <video src={data.url} controls controlsList="nodownload" className="w-full rounded-lg" />
+            <video
+              src={data.url}
+              controls
+              controlsList="nodownload"
+              aria-label={title}
+              className="w-full rounded-lg"
+            />
+          )}
+          {data?.url && kind === "audio" && (
+            <audio src={data.url} controls aria-label={title} className="w-full" />
           )}
           {data?.url && kind === "image" && (
-            <img src={data.url} alt="" className="w-full rounded-lg" loading="lazy" />
+            <img
+              src={data.url}
+              alt={title}
+              className="max-h-[70vh] w-full rounded-lg object-contain"
+              loading="lazy"
+            />
           )}
-          {data?.url && kind !== "video" && kind !== "image" && (
+          {data?.url && kind === "pdf" && (
             <iframe
               src={`${data.url}#toolbar=0`}
-              title="Document preview"
+              title={`${title} PDF preview`}
+              referrerPolicy="no-referrer"
+              loading="lazy"
               className="h-[70vh] w-full rounded-lg border border-border"
             />
+          )}
+          {data?.url && !["video", "audio", "image", "pdf"].includes(kind) && (
+            <p className="text-sm text-muted-foreground">
+              This file format does not have an inline preview here. Use DOWNLOAD CONTENT above to
+              open the original file with a compatible app.
+            </p>
           )}
           {!isLoading && !data?.url && (
             <p className="text-sm text-muted-foreground">This file cannot be previewed.</p>
@@ -160,4 +210,3 @@ function ResourceViewer({ id, kind }: { id: string; kind: string }) {
     </section>
   );
 }
-

@@ -92,9 +92,16 @@ function LibraryPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All types</SelectItem>
-            <SelectItem value="document">Documents</SelectItem>
-            <SelectItem value="video">Videos</SelectItem>
+            <SelectItem value="pdf">PDF</SelectItem>
+            <SelectItem value="word">Word documents</SelectItem>
+            <SelectItem value="presentation">Presentations</SelectItem>
+            <SelectItem value="spreadsheet">Spreadsheets</SelectItem>
+            <SelectItem value="text">Text / CSV</SelectItem>
+            <SelectItem value="ebook">E-books</SelectItem>
             <SelectItem value="image">Images</SelectItem>
+            <SelectItem value="audio">Audio</SelectItem>
+            <SelectItem value="video">Videos</SelectItem>
+            <SelectItem value="archive">Archives</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -129,6 +136,15 @@ function LibraryPage() {
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">{r.author || "Unknown author"}</p>
                 <p className="mt-3 line-clamp-3 text-sm text-muted-foreground">{r.description}</p>
+                {r.tags?.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1">
+                    {r.tags.slice(0, 4).map((tag) => (
+                      <Badge key={tag} variant="outline">
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
               </Link>
             );
           })}

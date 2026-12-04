@@ -16,7 +16,7 @@ Be friendly, professional, educational and concise while providing sufficient de
 
 You are LEVELUP AI. Your purpose is to help users Learn, Discover, Grow and Level Up.`;
 
-export const DEFAULT_MODEL = "openai/gpt-5.6-luna";
+export const DEFAULT_MODEL = "openai/gpt-6.2-sol";
 export const MAX_INPUT_CHARS = 6000;
 export const HISTORY_LIMIT = 24;
 
@@ -36,10 +36,12 @@ function num(value: string | null | undefined, fallback: number) {
 /** Reads AI configuration from site_settings, with env + safe defaults. */
 export async function loadAiSettings(supabase: SupabaseClient): Promise<AiSettings> {
   const { data } = await supabase.from("site_settings").select("setting_key, setting_value");
-  const map = new Map((data ?? []).map((r: { setting_key: string; setting_value: string | null }) => [
-    r.setting_key,
-    r.setting_value,
-  ]));
+  const map = new Map(
+    (data ?? []).map((r: { setting_key: string; setting_value: string | null }) => [
+      r.setting_key,
+      r.setting_value,
+    ]),
+  );
   const envModel = process.env["OPENAI_MODEL"];
   let model = (envModel || map.get("ai_model") || DEFAULT_MODEL).trim();
   if (!model.includes("/")) model = `openai/${model}`;
@@ -50,20 +52,6 @@ export async function loadAiSettings(supabase: SupabaseClient): Promise<AiSettin
     adminDailyLimit: num(map.get("ai_admin_daily_limit"), 200),
     maxOutputTokens: num(map.get("ai_max_output_tokens"), 2000),
   };
-}
-
-export type ChatTurn = { role: string; content: string };
-
-/** Responses API input items; assistant turns must use output_text parts. */
-export function toResponsesInput(turns: ChatTurn[]) {
-  return turns
-    .filter((t) => t.role === "user" || t.role === "assistant")
-    .map((t) => ({
-      role: t.role,
-      content: [
-        { type: t.role === "assistant" ? "output_text" : "input_text", text: t.content },
-      ],
-    }));
 }
 
 export function makeTitle(message: string) {

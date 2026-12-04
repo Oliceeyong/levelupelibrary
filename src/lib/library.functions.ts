@@ -12,6 +12,9 @@ export type ResourceRow = {
   is_published: boolean;
   created_at: string;
   cover_path: string | null;
+  file_size?: number | null;
+  mime_type?: string | null;
+  tags: string[];
 };
 
 export const getMyProfile = createServerFn({ method: "GET" })
@@ -68,14 +71,13 @@ export const listCategories = createServerFn({ method: "GET" })
 export const listResources = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (input: { search?: string; categoryId?: string; type?: string } | undefined) =>
-      input ?? {},
+    (input: { search?: string; categoryId?: string; type?: string } | undefined) => input ?? {},
   )
   .handler(async ({ data, context }) => {
     let query = context.supabase
       .from("resources")
       .select(
-        "id, title, author, description, resource_type, category_id, is_featured, is_published, created_at, cover_path",
+        "id, title, author, description, resource_type, category_id, is_featured, is_published, created_at, cover_path, tags",
       )
       .eq("is_published", true)
       .order("created_at", { ascending: false })
@@ -89,7 +91,7 @@ export const listResources = createServerFn({ method: "GET" })
     if (data.type) query = query.eq("resource_type", data.type);
 
     const { data: rows } = await query;
-    return (rows ?? []) as ResourceRow[];
+    return (rows ?? []) as unknown as ResourceRow[];
   });
 
 export const getResource = createServerFn({ method: "GET" })
@@ -99,13 +101,14 @@ export const getResource = createServerFn({ method: "GET" })
     const { assertUuid } = await import("./guards.server");
     assertUuid(data.id, "resource id");
 
-    const { data: resource } = await context.supabase
+    const { data: rawResource } = await context.supabase
       .from("resources")
       .select(
-        "id, title, author, description, resource_type, category_id, is_featured, is_published, created_at, cover_path, file_size, mime_type",
+        "id, title, author, description, resource_type, category_id, is_featured, is_published, created_at, cover_path, file_size, mime_type, tags",
       )
       .eq("id", data.id)
       .maybeSingle();
+    const resource = rawResource as unknown as ResourceRow | null;
     if (!resource) throw new Error("Resource not found");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

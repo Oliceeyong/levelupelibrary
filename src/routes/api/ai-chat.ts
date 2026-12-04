@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { streamText } from "ai";
 
 type Body = { conversation_id?: unknown; message?: unknown; regenerate?: unknown };
 
@@ -15,14 +16,8 @@ export const Route = createFileRoute("/api/ai-chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const {
-          SYSTEM_PROMPT,
-          loadAiSettings,
-          toResponsesInput,
-          makeTitle,
-          MAX_INPUT_CHARS,
-          HISTORY_LIMIT,
-        } = await import("@/lib/ai.server");
+        const { SYSTEM_PROMPT, loadAiSettings, makeTitle, MAX_INPUT_CHARS, HISTORY_LIMIT } =
+          await import("@/lib/ai.server");
         const { createClient } = await import("@supabase/supabase-js");
 
         const authHeader = request.headers.get("authorization") ?? "";
@@ -73,7 +68,10 @@ export const Route = createFileRoute("/api/ai-chat")({
           .maybeSingle();
         if (!profile) return json(401, "Unauthorized");
         if (profile.status !== "active")
-          return json(403, "Your account is currently suspended. Please contact the administrator.");
+          return json(
+            403,
+            "Your account is currently suspended. Please contact the administrator.",
+          );
 
         const settings = await loadAiSettings(supabaseAdmin);
         if (!settings.enabled) return json(503, "LEVELUP AI is temporarily unavailable.");
@@ -95,7 +93,10 @@ export const Route = createFileRoute("/api/ai-chat")({
           .eq("usage_date", today)
           .maybeSingle();
         if ((usage?.request_count ?? 0) >= limit) {
-          return json(429, "You have reached your daily AI research limit. Please try again later.");
+          return json(
+            429,
+            "You have reached your daily AI research limit. Please try again later.",
+          );
         }
         if (usage) {
           await supabaseAdmin
@@ -141,39 +142,18 @@ export const Route = createFileRoute("/api/ai-chat")({
           if (firstUser) newTitle = makeTitle(firstUser.content);
         }
 
-        const apiKey = process.env["LOVABLE_API_KEY"] ?? process.env["OPENAI_API_KEY"];
-        if (!apiKey) return json(503, "LEVELUP AI is temporarily unavailable. Please try again.");
-
-        let upstream: Response;
-        try {
-          upstream = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              "Lovable-API-Key": apiKey,
-              "X-Lovable-AIG-SDK": "fetch",
-            },
-            body: JSON.stringify({
-              model: settings.model,
-              instructions: SYSTEM_PROMPT,
-              input: toResponsesInput(history),
-              stream: true,
-              max_output_tokens: settings.maxOutputTokens,
-            }),
-            signal: request.signal,
-          });
-        } catch {
-          return json(503, "LEVELUP AI is temporarily unavailable. Please try again.");
-        }
-
-        if (!upstream.ok || !upstream.body) {
-          if (upstream.status === 429) return json(429, "LEVELUP AI is busy. Please try again shortly.");
-          console.error("[ai] gateway error", upstream.status, await upstream.text().catch(() => ""));
-          return json(503, "LEVELUP AI is temporarily unavailable. Please try again.");
-        }
+        const messages = history
+          .filter((turn) => turn.role === "user" || turn.role === "assistant")
+          .map((turn) => ({ role: turn.role as "user" | "assistant", content: turn.content }));
+        const result = streamText({
+          model: settings.model,
+          instructions: SYSTEM_PROMPT,
+          messages,
+          maxOutputTokens: settings.maxOutputTokens,
+          abortSignal: request.signal,
+        });
 
         const encoder = new TextEncoder();
-        const decoder = new TextDecoder();
         let answer = "";
 
         const stream = new ReadableStream<Uint8Array>({
@@ -187,47 +167,23 @@ export const Route = createFileRoute("/api/ai-chat")({
             };
             if (newTitle) send({ type: "title", title: newTitle });
 
-            const reader = upstream.body!.getReader();
-            let buffer = "";
+            let streamFailed = false;
             try {
-              for (;;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                buffer += decoder.decode(value, { stream: true });
-                const parts = buffer.split("\n\n");
-                buffer = parts.pop() ?? "";
-                for (const part of parts) {
-                  for (const line of part.split("\n")) {
-                    if (!line.startsWith("data:")) continue;
-                    const payload = line.slice(5).trim();
-                    if (!payload || payload === "[DONE]") continue;
-                    try {
-                      const evt = JSON.parse(payload) as {
-                        type?: string;
-                        delta?: string;
-                        response?: { output_text?: string };
-                      };
-                      if (evt.type === "response.output_text.delta" && evt.delta) {
-                        answer += evt.delta;
-                        send({ type: "delta", text: evt.delta });
-                      } else if (evt.type === "response.completed" && !answer) {
-                        const text = evt.response?.output_text ?? "";
-                        if (text) {
-                          answer = text;
-                          send({ type: "delta", text });
-                        }
-                      }
-                    } catch {
-                      /* ignore malformed frame */
-                    }
-                  }
-                }
+              for await (const textPart of result.textStream) {
+                answer += textPart;
+                send({ type: "delta", text: textPart });
               }
-            } catch {
-              /* client aborted or upstream dropped — persist what we have */
+            } catch (error) {
+              streamFailed = true;
+              console.error("[ai] stream failed", error instanceof Error ? error.name : "unknown");
             }
 
-            if (answer.trim()) {
+            if (streamFailed) {
+              send({
+                type: "error",
+                message: "LEVELUP AI is temporarily unavailable. Please try again.",
+              });
+            } else if (answer.trim()) {
               await supabaseAdmin
                 .from("ai_messages")
                 .insert({ conversation_id: conversationId, role: "assistant", content: answer });

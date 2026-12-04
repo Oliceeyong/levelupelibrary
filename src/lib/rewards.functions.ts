@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const ALLOWED_MIME = [
@@ -19,7 +20,9 @@ type SettingsRow = { setting_key: string; setting_value: string | null };
 
 async function loadRewardSettings(admin: {
   from: (t: string) => {
-    select: (c: string) => { in: (c: string, v: string[]) => Promise<{ data: SettingsRow[] | null }> };
+    select: (c: string) => {
+      in: (c: string, v: string[]) => Promise<{ data: SettingsRow[] | null }>;
+    };
   };
 }) {
   const { data } = await admin
@@ -71,7 +74,8 @@ export const submitContribution = createServerFn({ method: "POST" })
     const { requireActiveProfile, HttpError } = await import("./guards.server");
     const profile = await requireActiveProfile(context.supabase, context.userId);
     const title = data.title.trim();
-    if (title.length < 3 || title.length > 200) throw new HttpError(400, "Please add a clear title");
+    if (title.length < 3 || title.length > 200)
+      throw new HttpError(400, "Please add a clear title");
     if (data.storagePath && !data.storagePath.startsWith(`${context.userId}/`))
       throw new HttpError(400, "Invalid file");
 
@@ -157,7 +161,8 @@ export const getMyRewards = createServerFn({ method: "GET" })
 export const requestWithdrawal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (input: { bankName: string; accountNumber: string; accountName: string; points: number }) => input,
+    (input: { bankName: string; accountNumber: string; accountName: string; points: number }) =>
+      input,
   )
   .handler(async ({ data, context }) => {
     const { requireActiveProfile, HttpError } = await import("./guards.server");
@@ -170,42 +175,33 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     const accountName = data.accountName.trim();
     const accountNumber = data.accountNumber.replace(/\s/g, "");
     if (!bankName || !accountName) throw new HttpError(400, "Bank details are incomplete");
-    if (!/^\d{10}$/.test(accountNumber)) throw new HttpError(400, "Account number must be 10 digits");
+    if (!/^\d{10}$/.test(accountNumber))
+      throw new HttpError(400, "Account number must be 10 digits");
 
     const points = Math.floor(data.points);
     if (!Number.isFinite(points) || points < settings.minPoints)
       throw new HttpError(400, `Minimum withdrawal is ${settings.minPoints} points`);
 
-    const { data: account } = await supabaseAdmin
-      .from("reward_accounts")
-      .select("points_balance")
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    const balance = (account?.points_balance as number | undefined) ?? 0;
-    if (points > balance) throw new HttpError(400, "You don't have that many points");
-
-    const { data: openRequest } = await supabaseAdmin
-      .from("withdrawal_requests")
-      .select("id")
-      .eq("user_id", context.userId)
-      .eq("status", "pending")
-      .maybeSingle();
-    if (openRequest) throw new HttpError(400, "You already have a withdrawal awaiting review");
-
-    const { error } = await supabaseAdmin.from("withdrawal_requests").insert({
-      user_id: context.userId,
-      points,
-      amount_naira: points * settings.pointsToNaira,
-      bank_name: bankName,
-      account_number: accountNumber,
-      account_name: accountName,
+    const { callServerRpc } = await import("./rpc.server");
+    const { error } = await callServerRpc<string>(supabaseAdmin, "create_withdrawal_request", {
+      _user_id: context.userId,
+      _points: points,
+      _amount_naira: points * settings.pointsToNaira,
+      _bank_name: bankName,
+      _account_number: accountNumber,
+      _account_name: accountName,
+      _minimum: settings.minPoints,
     });
-    if (error) throw new HttpError(500, "Could not submit your withdrawal");
-
-    await supabaseAdmin
-      .from("reward_accounts")
-      .update({ points_balance: balance - points })
-      .eq("user_id", context.userId);
+    if (error) {
+      const detail = error.message.toLowerCase();
+      if (detail.includes("insufficient points"))
+        throw new HttpError(400, "You don't have that many points");
+      if (detail.includes("already pending"))
+        throw new HttpError(400, "You already have a withdrawal awaiting review");
+      if (detail.includes("invalid withdrawal"))
+        throw new HttpError(400, `Minimum withdrawal is ${settings.minPoints} points`);
+      throw new HttpError(500, "Could not submit your withdrawal");
+    }
 
     const { data: admins } = await supabaseAdmin
       .from("profiles")
@@ -271,37 +267,18 @@ export const adminReviewContribution = createServerFn({ method: "POST" })
       ? Math.max(0, Math.floor(data.points ?? settings.contributionPoints))
       : 0;
 
-    await supabaseAdmin
-      .from("contributions")
-      .update({
-        status: data.approve ? "approved" : "rejected",
-        points_awarded: points,
-        admin_note: data.note?.slice(0, 1000) ?? null,
-        reviewed_by: context.userId,
-        reviewed_at: new Date().toISOString(),
-      })
-      .eq("id", data.id);
-
-    if (data.approve && points > 0) {
-      const { data: account } = await supabaseAdmin
-        .from("reward_accounts")
-        .select("points_balance, points_earned")
-        .eq("user_id", row.user_id)
-        .maybeSingle();
-      if (account) {
-        await supabaseAdmin
-          .from("reward_accounts")
-          .update({
-            points_balance: (account.points_balance as number) + points,
-            points_earned: (account.points_earned as number) + points,
-          })
-          .eq("user_id", row.user_id);
-      } else {
-        await supabaseAdmin
-          .from("reward_accounts")
-          .insert({ user_id: row.user_id, points_balance: points, points_earned: points });
-      }
-    }
+    const { callServerRpc } = await import("./rpc.server");
+    const { data: reviewRows, error: reviewError } = await callServerRpc<
+      Array<{ user_id: string; title: string; points_awarded: number }>
+    >(supabaseAdmin, "review_contribution", {
+      _contribution_id: data.id,
+      _admin_id: context.userId,
+      _approve: data.approve,
+      _points: points,
+      _note: data.note?.slice(0, 1000) ?? "",
+    });
+    if (reviewError || !reviewRows?.length)
+      throw new HttpError(409, "Contribution may already have been reviewed");
 
     await supabaseAdmin.from("notifications").insert({
       user_id: row.user_id,
@@ -312,8 +289,14 @@ export const adminReviewContribution = createServerFn({ method: "POST" })
       type: "contribution",
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await logAudit(supabaseAdmin as any, admin.id, data.approve ? "contribution_approved" : "contribution_rejected", "contribution", data.id, { points });
+    await logAudit(
+      supabaseAdmin as unknown as SupabaseClient,
+      admin.id,
+      data.approve ? "contribution_approved" : "contribution_rejected",
+      "contribution",
+      data.id,
+      { points },
+    );
     return { ok: true as const };
   });
 
@@ -372,27 +355,17 @@ export const adminReviewWithdrawal = createServerFn({ method: "POST" })
     if (!row) throw new HttpError(404, "Not found");
     if (row.status !== "pending") throw new HttpError(400, "Already reviewed");
 
-    await supabaseAdmin
-      .from("withdrawal_requests")
-      .update({
-        status: data.action,
-        admin_note: data.note?.slice(0, 1000) ?? null,
-        reviewed_by: context.userId,
-        reviewed_at: new Date().toISOString(),
-      })
-      .eq("id", data.id);
-
-    if (data.action === "rejected") {
-      const { data: account } = await supabaseAdmin
-        .from("reward_accounts")
-        .select("points_balance")
-        .eq("user_id", row.user_id)
-        .maybeSingle();
-      await supabaseAdmin
-        .from("reward_accounts")
-        .update({ points_balance: ((account?.points_balance as number) ?? 0) + (row.points as number) })
-        .eq("user_id", row.user_id);
-    }
+    const { callServerRpc } = await import("./rpc.server");
+    const { data: reviewRows, error: reviewError } = await callServerRpc<
+      Array<{ user_id: string; points: number; status: string }>
+    >(supabaseAdmin, "review_withdrawal_request", {
+      _request_id: data.id,
+      _admin_id: context.userId,
+      _action: data.action,
+      _note: data.note?.slice(0, 1000) ?? "",
+    });
+    if (reviewError || !reviewRows?.length)
+      throw new HttpError(409, "Withdrawal may already have been reviewed");
 
     await supabaseAdmin.from("notifications").insert({
       user_id: row.user_id,
@@ -404,7 +377,13 @@ export const adminReviewWithdrawal = createServerFn({ method: "POST" })
       type: "withdrawal",
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await logAudit(supabaseAdmin as any, admin.id, `withdrawal_${data.action}`, "withdrawal", data.id, {});
+    await logAudit(
+      supabaseAdmin as unknown as SupabaseClient,
+      admin.id,
+      `withdrawal_${data.action}`,
+      "withdrawal",
+      data.id,
+      {},
+    );
     return { ok: true as const };
   });

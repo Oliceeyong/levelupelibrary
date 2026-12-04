@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const getMembership = createServerFn({ method: "GET" })
@@ -23,18 +24,25 @@ export const getMembership = createServerFn({ method: "GET" })
 
 export const startPaystackCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { product: "premium" | "one_time"; origin: string }) => {
-    if (input.product !== "premium" && input.product !== "one_time") throw new Error("Invalid product");
-    const u = new URL(input.origin);
-    return { product: input.product, origin: u.origin };
+  .inputValidator((input: { product: "premium" | "one_time" }) => {
+    if (input.product !== "premium" && input.product !== "one_time") {
+      throw new Error("Invalid product");
+    }
+    return input;
   })
   .handler(async ({ data, context }) => {
     const { requireActiveProfile, HttpError } = await import("./guards.server");
     const profile = await requireActiveProfile(context.supabase, context.userId);
+    const origin = new URL(getRequest().url).origin;
+    if (!process.env["PAYSTACK_SECRET_KEY"]) {
+      throw new HttpError(503, "Payments are not configured yet. Please contact the LEVELUP team.");
+    }
     const { getPrices } = await import("./payments.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const prices = await getPrices(supabaseAdmin);
-    const amountKobo = Math.round(prices[data.product] * 100);
+    const price = prices[data.product];
+    if (price === null) throw new HttpError(409, "Premium pricing has not been set yet.");
+    const amountKobo = Math.round(price * 100);
     const reference = `LVL-${crypto.randomUUID()}`;
 
     const { error } = await supabaseAdmin.from("payments").insert({
@@ -56,16 +64,19 @@ export const startPaystackCheckout = createServerFn({ method: "POST" })
         amount: amountKobo,
         currency: "NGN",
         reference,
-        callback_url: `${data.origin}/membership?reference=${reference}`,
+        callback_url: `${origin}/membership?reference=${reference}`,
         metadata: { user_id: context.userId, product: data.product },
       }),
     });
-    const json: any = await res.json().catch(() => null);
-    if (!res.ok || !json?.data?.authorization_url) {
-      console.error("Paystack init failed", json?.message);
+    const payload = (await res.json().catch(() => null)) as {
+      message?: string;
+      data?: { authorization_url?: string } | null;
+    } | null;
+    if (!res.ok || !payload?.data?.authorization_url) {
+      console.error("Paystack init failed", res.status);
       throw new HttpError(502, "Payment service is unavailable right now");
     }
-    return { url: json.data.authorization_url as string };
+    return { url: payload.data.authorization_url };
   });
 
 export const verifyPaystackPayment = createServerFn({ method: "POST" })
@@ -75,6 +86,9 @@ export const verifyPaystackPayment = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data, context }) => {
+    if (!process.env["PAYSTACK_SECRET_KEY"]) {
+      throw new Error("Payments are not configured yet. Please contact the LEVELUP team.");
+    }
     const { data: own } = await context.supabase
       .from("payments")
       .select("id")
@@ -98,7 +112,9 @@ export const adminPaymentsOverview = createServerFn({ method: "GET" })
       getPrices(supabaseAdmin),
       supabaseAdmin
         .from("payments")
-        .select("id, reference, product, amount_kobo, status, created_at, profiles:user_id(full_name, email)")
+        .select(
+          "id, reference, product, amount_kobo, status, created_at, profiles:user_id(full_name, email)",
+        )
         .order("created_at", { ascending: false })
         .limit(200),
       supabaseAdmin
@@ -115,15 +131,25 @@ export const adminPaymentsOverview = createServerFn({ method: "GET" })
     return {
       prices,
       payments: payments.data ?? [],
-      codes: (codes.data ?? []).map((c) => ({ ...c, owner: c.user_id ? byId.get(c.user_id) ?? null : null })),
+      codes: (codes.data ?? []).map((c) => ({
+        ...c,
+        owner: c.user_id ? (byId.get(c.user_id) ?? null) : null,
+      })),
     };
   });
 
 export const adminSetPrices = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { premium: number; one_time: number }) => {
-    for (const v of [input.premium, input.one_time])
-      if (!Number.isFinite(v) || v < 100 || v > 10_000_000) throw new Error("Invalid price");
+  .inputValidator((input: { premium: number | null; one_time: number }) => {
+    if (
+      input.premium !== null &&
+      (!Number.isFinite(input.premium) || input.premium < 100 || input.premium > 10_000_000)
+    ) {
+      throw new Error("Invalid premium price");
+    }
+    if (!Number.isFinite(input.one_time) || input.one_time < 100 || input.one_time > 10_000_000) {
+      throw new Error("Invalid one-time price");
+    }
     return input;
   })
   .handler(async ({ data, context }) => {
@@ -132,7 +158,10 @@ export const adminSetPrices = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("site_settings").upsert(
       [
-        { setting_key: "premium_price_ngn", setting_value: String(Math.round(data.premium)) },
+        {
+          setting_key: "premium_price_ngn",
+          setting_value: data.premium === null ? null : String(Math.round(data.premium)),
+        },
         { setting_key: "one_time_price_ngn", setting_value: String(Math.round(data.one_time)) },
       ],
       { onConflict: "setting_key" },
@@ -159,9 +188,13 @@ export const adminGrantCode = createServerFn({ method: "POST" })
     if (!user) throw new HttpError(404, "No member with that email");
     const prefix = data.kind === "premium" ? "PRM" : data.kind === "lifetime" ? "LIF" : "ONE";
     const code = newAccessCode(prefix);
-    await supabaseAdmin
-      .from("access_codes")
-      .insert({ code, kind: data.kind, user_id: user.id, source: "admin", created_by: context.userId });
+    await supabaseAdmin.from("access_codes").insert({
+      code,
+      kind: data.kind,
+      user_id: user.id,
+      source: "admin",
+      created_by: context.userId,
+    });
     await supabaseAdmin.from("notifications").insert({
       user_id: user.id,
       title: "Access granted",

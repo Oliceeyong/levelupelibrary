@@ -42,6 +42,22 @@ export async function requireAdmin(
   return profile;
 }
 
+export async function requireChiefAdmin(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<ProfileGuard> {
+  const profile = await requireAdmin(supabase, userId);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("chief_admins")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error || !data) throw new HttpError(403, "Chief Admin permission required");
+  return profile;
+}
+
 export function assertUuid(value: unknown, label = "id"): string {
   const re = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (typeof value !== "string" || !re.test(value)) {

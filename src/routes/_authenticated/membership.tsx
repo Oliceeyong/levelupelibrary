@@ -5,7 +5,11 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Crown, Ticket } from "lucide-react";
 import { z } from "zod";
-import { getMembership, startPaystackCheckout, verifyPaystackPayment } from "@/lib/payments.functions";
+import {
+  getMembership,
+  startPaystackCheckout,
+  verifyPaystackPayment,
+} from "@/lib/payments.functions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,7 +21,10 @@ export const Route = createFileRoute("/_authenticated/membership")({
       { title: "Membership — LEVELUP E-Library" },
       { name: "description", content: "Go premium or buy one-time access to LEVELUP resources." },
       { property: "og:title", content: "Membership — LEVELUP E-Library" },
-      { property: "og:description", content: "Premium and one-time access, paid securely with Paystack." },
+      {
+        property: "og:description",
+        content: "Premium and one-time access, paid securely with Paystack.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -25,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/membership")({
   component: Membership,
 });
 
-const naira = (n: number) => `₦${n.toLocaleString("en-NG")}`;
+const naira = (n: number | null) => (n === null ? "TBD" : `₦${n.toLocaleString("en-NG")}`);
 
 function Membership() {
   const { reference } = Route.useSearch();
@@ -42,15 +49,17 @@ function Membership() {
     verifyFn({ data: { reference } })
       .then((r: { status: string }) => {
         if (r.status === "success") toast.success("Payment confirmed — your access code is ready.");
-        else toast.message("Your payment is pending confirmation. We'll notify you once it's confirmed.");
+        else
+          toast.message(
+            "Your payment is pending confirmation. We'll notify you once it's confirmed.",
+          );
         qc.invalidateQueries({ queryKey: ["membership"] });
       })
       .catch(() => toast.error("Could not confirm the payment yet. Please refresh shortly."));
   }, [reference, verifyFn, qc]);
 
   const pay = useMutation({
-    mutationFn: (product: "premium" | "one_time") =>
-      payFn({ data: { product, origin: window.location.origin } }),
+    mutationFn: (product: "premium" | "one_time") => payFn({ data: { product } }),
     onSuccess: (r) => {
       window.location.href = r.url;
     },
@@ -61,8 +70,20 @@ function Membership() {
   const { prices, codes, payments } = q.data;
 
   const plans = [
-    { id: "premium" as const, title: "GO PREMIUM USER", icon: Crown, price: prices.premium, text: "Unlimited access to premium library resources." },
-    { id: "one_time" as const, title: "ONE TIME ACCESS", icon: Ticket, price: prices.one_time, text: "A single-use code to download one resource." },
+    {
+      id: "premium" as const,
+      title: "GO PREMIUM USER",
+      icon: Crown,
+      price: prices.premium,
+      text: "Lifetime access to download all documents.",
+    },
+    {
+      id: "one_time" as const,
+      title: "ONE TIME ACCESS",
+      icon: Ticket,
+      price: prices.one_time,
+      text: "A single-use code to download one resource.",
+    },
   ];
 
   return (
@@ -75,8 +96,12 @@ function Membership() {
             <h2 className="mt-3 text-lg font-bold">{p.title}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{p.text}</p>
             <p className="mt-4 text-3xl font-bold">{naira(p.price)}</p>
-            <Button className="mt-6" disabled={pay.isPending} onClick={() => pay.mutate(p.id)}>
-              PAY NOW
+            <Button
+              className="mt-6"
+              disabled={pay.isPending || (p.id === "premium" && p.price === null)}
+              onClick={() => pay.mutate(p.id)}
+            >
+              {p.id === "premium" && p.price === null ? "PRICE TO BE ANNOUNCED" : "PAY NOW"}
             </Button>
           </div>
         ))}
@@ -89,7 +114,10 @@ function Membership() {
         ) : (
           <ul className="mt-3 space-y-2">
             {codes.map((c) => (
-              <li key={c.id} className="surface-panel flex items-center justify-between p-3 text-sm">
+              <li
+                key={c.id}
+                className="surface-panel flex items-center justify-between p-3 text-sm"
+              >
                 <span className="font-mono">{c.code}</span>
                 <span className="flex gap-2">
                   <Badge variant="secondary">{c.kind.replace("_", "-")}</Badge>
@@ -108,10 +136,16 @@ function Membership() {
         ) : (
           <ul className="mt-3 space-y-2">
             {payments.map((p) => (
-              <li key={p.id} className="surface-panel flex items-center justify-between p-3 text-sm">
+              <li
+                key={p.id}
+                className="surface-panel flex items-center justify-between p-3 text-sm"
+              >
                 <span>
-                  {p.product === "premium" ? "Premium" : "One-time"} · {naira(Number(p.amount_kobo) / 100)}
-                  <span className="ml-2 text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</span>
+                  {p.product === "premium" ? "Premium" : "One-time"} ·{" "}
+                  {naira(Number(p.amount_kobo) / 100)}
+                  <span className="ml-2 text-muted-foreground">
+                    {new Date(p.created_at).toLocaleDateString()}
+                  </span>
                 </span>
                 <Badge variant={p.status === "success" ? "default" : "outline"}>{p.status}</Badge>
               </li>

@@ -8,6 +8,7 @@ import {
   adminListGroups,
   adminListUsers,
   adminSetGroupMembership,
+  adminSetUserRole,
   adminSetUserStatus,
   type AdminUser,
 } from "@/lib/admin.functions";
@@ -44,6 +45,7 @@ function AdminUsers() {
   const usersFn = useServerFn(adminListUsers);
   const groupsFn = useServerFn(adminListGroups);
   const statusFn = useServerFn(adminSetUserStatus);
+  const roleFn = useServerFn(adminSetUserRole);
   const membershipFn = useServerFn(adminSetGroupMembership);
   const createGroupFn = useServerFn(adminCreateGroup);
 
@@ -73,6 +75,15 @@ function AdminUsers() {
     onError: (e: Error) => toast.error(e.message || "Could not update account"),
   });
 
+  const setRole = useMutation({
+    mutationFn: (v: { userId: string; role: "user" | "admin" }) => roleFn({ data: v }),
+    onSuccess: () => {
+      toast.success("User role updated");
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message || "Could not update user role"),
+  });
+
   const setMembership = useMutation({
     mutationFn: (v: { userId: string; groupId: string; member: boolean }) =>
       membershipFn({ data: v }),
@@ -92,7 +103,9 @@ function AdminUsers() {
     onError: (e: Error) => toast.error(e.message || "Could not create group"),
   });
 
-  const rows = (users.data ?? []) as AdminUser[];
+  const rows = (users.data?.users ?? []) as AdminUser[];
+  const canManageRoles = Boolean(users.data?.canManageRoles);
+  const currentUserId = users.data?.currentUserId as string | undefined;
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
@@ -146,7 +159,6 @@ function AdminUsers() {
               <SelectItem value="all">All genders</SelectItem>
               <SelectItem value="male">Male</SelectItem>
               <SelectItem value="female">Female</SelectItem>
-              <SelectItem value="other">Other</SelectItem>
               <SelectItem value="prefer_not_to_say">Prefer not to say</SelectItem>
             </SelectContent>
           </Select>
@@ -186,6 +198,7 @@ function AdminUsers() {
                     <Button
                       size="sm"
                       variant={u.status === "active" ? "destructive" : "default"}
+                      disabled={u.is_chief_admin || setStatusM.isPending}
                       onClick={() =>
                         setStatusM.mutate({
                           userId: u.id,
@@ -195,6 +208,23 @@ function AdminUsers() {
                     >
                       {u.status === "active" ? "Suspend" : "Activate"}
                     </Button>
+                    {canManageRoles && !u.is_chief_admin && u.id !== currentUserId && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={setRole.isPending}
+                        onClick={() => {
+                          const nextRole = u.role === "admin" ? "user" : "admin";
+                          const action =
+                            nextRole === "admin" ? "promote" : "remove admin access from";
+                          if (!window.confirm(`Are you sure you want to ${action} ${u.full_name}?`))
+                            return;
+                          setRole.mutate({ userId: u.id, role: nextRole });
+                        }}
+                      >
+                        {u.role === "admin" ? "Remove admin" : "Promote to admin"}
+                      </Button>
+                    )}
                   </div>
                 </div>
 

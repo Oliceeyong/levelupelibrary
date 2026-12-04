@@ -10,15 +10,38 @@ export function newAccessCode(prefix: string) {
   return `${prefix}-${s}`;
 }
 
-export async function getPrices(admin: any) {
-  const { data } = await admin
+type SettingsRow = { setting_key: string; setting_value: string | null };
+type SettingsReader = {
+  from: (table: string) => {
+    select: (columns: string) => {
+      in: (column: string, values: string[]) => Promise<{ data: SettingsRow[] | null }>;
+    };
+  };
+};
+
+export async function getPrices(
+  admin: unknown,
+): Promise<{ premium: number | null; one_time: number }> {
+  const client = admin as SettingsReader;
+  const { data } = await client
     .from("site_settings")
     .select("setting_key, setting_value")
     .in("setting_key", ["premium_price_ngn", "one_time_price_ngn"]);
-  const m = new Map<string, number>(
-    (data ?? []).map((r: any) => [r.setting_key, Number(r.setting_value)]),
+  const values = new Map<string, string | null>(
+    (data ?? []).map((row) => [row.setting_key, row.setting_value]),
   );
-  return { premium: m.get("premium_price_ngn") || 75000, one_time: m.get("one_time_price_ngn") || 2000 };
+  const premiumValue = Number(values.get("premium_price_ngn"));
+  const oneTimeValue = Number(values.get("one_time_price_ngn"));
+  return {
+    premium:
+      values.get("premium_price_ngn") && Number.isFinite(premiumValue) && premiumValue >= 100
+        ? premiumValue
+        : null,
+    one_time:
+      values.get("one_time_price_ngn") && Number.isFinite(oneTimeValue) && oneTimeValue >= 100
+        ? oneTimeValue
+        : 2000,
+  };
 }
 
 /** Verifies a transaction with Paystack and, if paid, grants access exactly once. */
@@ -26,52 +49,68 @@ export async function settlePayment(reference: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: pay } = await supabaseAdmin
     .from("payments")
-    .select("*")
+    .select("id, user_id, product, amount_kobo, currency, status, access_code_id")
     .eq("reference", reference)
     .maybeSingle();
   if (!pay) return { status: "unknown" as const };
-  if (pay.status === "success") return { status: "success" as const, product: pay.product };
+  if (pay.status === "success" && pay.access_code_id) {
+    return { status: "success" as const, product: pay.product };
+  }
 
+  const secret = process.env["PAYSTACK_SECRET_KEY"];
+  if (!secret) return { status: "pending" as const };
   const res = await fetch(
     `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
-    { headers: { Authorization: `Bearer ${process.env["PAYSTACK_SECRET_KEY"]}` } },
+    { headers: { Authorization: `Bearer ${secret}` } },
   );
-  const json: any = await res.json().catch(() => null);
-  const tx = json?.data;
-  if (!res.ok || !tx) return { status: "pending" as const };
-  if (tx.status !== "success") {
-    if (tx.status === "failed" || tx.status === "abandoned")
-      await supabaseAdmin.from("payments").update({ status: tx.status }).eq("id", pay.id).eq("status", "pending");
-    return { status: tx.status === "failed" ? ("failed" as const) : ("pending" as const) };
+  const payload = (await res.json().catch(() => null)) as {
+    data?: {
+      status?: string;
+      amount?: number | string;
+      currency?: string;
+      reference?: string;
+    } | null;
+  } | null;
+  const transaction = payload?.data;
+  if (!res.ok || !transaction) return { status: "pending" as const };
+  if (transaction.status !== "success") {
+    if (transaction.status === "failed" || transaction.status === "abandoned") {
+      await supabaseAdmin
+        .from("payments")
+        .update({ status: transaction.status })
+        .eq("id", pay.id)
+        .eq("status", "pending");
+    }
+    return { status: transaction.status === "failed" ? ("failed" as const) : ("pending" as const) };
   }
-  if (Number(tx.amount) < Number(pay.amount_kobo) || tx.currency !== pay.currency)
+  const receivedAmount = Number(transaction.amount);
+  if (
+    !Number.isFinite(receivedAmount) ||
+    receivedAmount < Number(pay.amount_kobo) ||
+    transaction.currency !== pay.currency ||
+    transaction.reference !== reference
+  ) {
     return { status: "failed" as const };
+  }
 
-  // Claim the row atomically so webhook + callback can't both grant.
-  const { data: claimed } = await supabaseAdmin
-    .from("payments")
-    .update({ status: "success", paid_at: new Date().toISOString() })
-    .eq("id", pay.id)
-    .eq("status", "pending")
-    .select("id");
-  if (!claimed?.length) return { status: "success" as const, product: pay.product };
-
-  const kind = pay.product === "premium" ? "premium" : "one_time";
-  const code = newAccessCode(kind === "premium" ? "PRM" : "ONE");
-  const { data: codeRow } = await supabaseAdmin
-    .from("access_codes")
-    .insert({ code, kind, user_id: pay.user_id, source: "paystack" })
-    .select("id")
-    .single();
-  await supabaseAdmin.from("payments").update({ access_code_id: codeRow?.id ?? null }).eq("id", pay.id);
-  await supabaseAdmin.from("notifications").insert({
-    user_id: pay.user_id,
-    title: "Payment successful",
-    message:
-      kind === "premium"
-        ? `You are now a Premium User. Your Premium Code is ${code}.`
-        : `Your One-Time Access Code is ${code}. It allows one download.`,
-    type: "payment",
+  const code = newAccessCode(pay.product === "premium" ? "PRM" : "ONE");
+  const { callServerRpc } = await import("./rpc.server");
+  const { data: settled, error } = await callServerRpc<
+    Array<{ result_status: string; result_product: string | null }>
+  >(supabaseAdmin, "settle_payment_success", {
+    _reference: reference,
+    _code: code,
   });
+  if (error || !settled?.length) {
+    console.error("[payments] atomic settlement failed", error?.code ?? "no result");
+    return { status: "pending" as const };
+  }
+  const result = settled[0] as { result_status: string; result_product: string | null };
+  if (result.result_status !== "success") {
+    return {
+      status: result.result_status === "failed" ? ("failed" as const) : ("pending" as const),
+      product: pay.product,
+    };
+  }
   return { status: "success" as const, product: pay.product };
 }

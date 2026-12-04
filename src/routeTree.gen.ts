@@ -29,6 +29,7 @@ import { Route as ApiAiChatRouteImport } from './routes/api/ai-chat'
 import { Route as ApiAiImageRouteImport } from './routes/api/ai-image'
 import { Route as ApiAiVideoRouteImport } from './routes/api/ai-video'
 import { Route as ApiAiVideoStatusRouteImport } from './routes/api/ai-video-status'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminAiRouteImport } from './routes/_authenticated/admin/ai'
 import { Route as AuthenticatedAdminPaymentsRouteImport } from './routes/_authenticated/admin/payments'
@@ -142,6 +143,11 @@ const ApiAiVideoStatusRoute = ApiAiVideoStatusRouteImport.update({
   path: '/api/ai-video-status',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/callback',
+  path: '/callback',
+  getParentRoute: () => AuthRoute,
+} as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -212,7 +218,7 @@ const AuthenticatedAdminResourceAccessIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/communities': typeof AuthenticatedCommunitiesRoute
@@ -230,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/api/ai-image': typeof ApiAiImageRoute
   '/api/ai-video': typeof ApiAiVideoRoute
   '/api/ai-video-status': typeof ApiAiVideoStatusRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/admin/ai': typeof AuthenticatedAdminAiRoute
   '/admin/payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin/requests': typeof AuthenticatedAdminRequestsRoute
@@ -245,7 +252,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/communities': typeof AuthenticatedCommunitiesRoute
   '/creations': typeof AuthenticatedCreationsRoute
@@ -262,6 +269,7 @@ export interface FileRoutesByTo {
   '/api/ai-image': typeof ApiAiImageRoute
   '/api/ai-video': typeof ApiAiVideoRoute
   '/api/ai-video-status': typeof ApiAiVideoStatusRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/admin/ai': typeof AuthenticatedAdminAiRoute
   '/admin/payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin/requests': typeof AuthenticatedAdminRequestsRoute
@@ -279,7 +287,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/communities': typeof AuthenticatedCommunitiesRoute
@@ -297,6 +305,7 @@ export interface FileRoutesById {
   '/api/ai-image': typeof ApiAiImageRoute
   '/api/ai-video': typeof ApiAiVideoRoute
   '/api/ai-video-status': typeof ApiAiVideoStatusRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/_authenticated/admin/ai': typeof AuthenticatedAdminAiRoute
   '/_authenticated/admin/payments': typeof AuthenticatedAdminPaymentsRoute
   '/_authenticated/admin/requests': typeof AuthenticatedAdminRequestsRoute
@@ -332,6 +341,7 @@ export interface FileRouteTypes {
     | '/api/ai-image'
     | '/api/ai-video'
     | '/api/ai-video-status'
+    | '/auth/callback'
     | '/admin/ai'
     | '/admin/payments'
     | '/admin/requests'
@@ -364,6 +374,7 @@ export interface FileRouteTypes {
     | '/api/ai-image'
     | '/api/ai-video'
     | '/api/ai-video-status'
+    | '/auth/callback'
     | '/admin/ai'
     | '/admin/payments'
     | '/admin/requests'
@@ -398,6 +409,7 @@ export interface FileRouteTypes {
     | '/api/ai-image'
     | '/api/ai-video'
     | '/api/ai-video-status'
+    | '/auth/callback'
     | '/_authenticated/admin/ai'
     | '/_authenticated/admin/payments'
     | '/_authenticated/admin/requests'
@@ -415,7 +427,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
-  AuthRoute: typeof AuthRoute
+  AuthRoute: typeof AuthRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiImageRoute: typeof ApiAiImageRoute
@@ -565,6 +577,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/ai-video-status'
       preLoaderRoute: typeof ApiAiVideoStatusRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof AuthRoute
     }
     '/_authenticated/admin/': {
       id: '/_authenticated/admin/'
@@ -730,10 +749,20 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface AuthRouteChildren {
+  AuthCallbackRoute: typeof AuthCallbackRoute
+}
+
+const AuthRouteChildren: AuthRouteChildren = {
+  AuthCallbackRoute: AuthCallbackRoute,
+}
+
+const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
-  AuthRoute: AuthRoute,
+  AuthRoute: AuthRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiImageRoute: ApiAiImageRoute,

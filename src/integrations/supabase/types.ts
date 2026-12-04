@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.17"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -366,7 +366,7 @@ export type Database = {
           description: string | null
           id: string
           image_path: string | null
-          invite_code: string
+          invite_code: string | null
           is_disabled: boolean
           is_locked: boolean
           is_private: boolean
@@ -381,7 +381,7 @@ export type Database = {
           description?: string | null
           id?: string
           image_path?: string | null
-          invite_code: string
+          invite_code?: string | null
           is_disabled?: boolean
           is_locked?: boolean
           is_private?: boolean
@@ -395,7 +395,7 @@ export type Database = {
           description?: string | null
           id?: string
           image_path?: string | null
-          invite_code?: string
+          invite_code?: string | null
           is_disabled?: boolean
           is_locked?: boolean
           is_private?: boolean
@@ -1742,6 +1742,7 @@ export type Database = {
           is_published: boolean
           mime_type: string | null
           resource_type: string
+          tags: string[]
           title: string
           updated_at: string
           uploaded_by: string | null
@@ -1760,6 +1761,7 @@ export type Database = {
           is_published?: boolean
           mime_type?: string | null
           resource_type: string
+          tags?: string[]
           title: string
           updated_at?: string
           uploaded_by?: string | null
@@ -1777,6 +1779,7 @@ export type Database = {
           is_published?: boolean
           mime_type?: string | null
           resource_type?: string
+          tags?: string[]
           title?: string
           updated_at?: string
           uploaded_by?: string | null
@@ -1826,6 +1829,55 @@ export type Database = {
             foreignKeyName: "reward_accounts_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reward_transactions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          event: string
+          id: string
+          metadata: NonNullable<Json>
+          points_delta: number
+          reference_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          event: string
+          id?: string
+          metadata?: NonNullable<Json>
+          points_delta: number
+          reference_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          event?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          points_delta?: number
+          reference_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reward_transactions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reward_transactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -2109,6 +2161,18 @@ export type Database = {
         Args: { _community_id: string; _user_id: string }
         Returns: string
       }
+      create_withdrawal_request: {
+        Args: {
+          _account_name: string
+          _account_number: string
+          _amount_naira: number
+          _bank_name: string
+          _minimum: number
+          _points: number
+          _user_id: string
+        }
+        Returns: string
+      }
       dm_is_blocked: {
         Args: { _thread_id: string; _user_id: string }
         Returns: boolean
@@ -2120,6 +2184,7 @@ export type Database = {
       generate_levelup_email: { Args: { _base: string }; Returns: string }
       is_active: { Args: { _user_id: string }; Returns: boolean }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_chief_admin: { Args: { _user_id: string }; Returns: boolean }
       is_community_member: {
         Args: { _community_id: string; _user_id: string }
         Returns: boolean
@@ -2131,6 +2196,40 @@ export type Database = {
       is_group_member: {
         Args: { _group_id: string; _user_id: string }
         Returns: boolean
+      }
+      review_contribution: {
+        Args: {
+          _admin_id: string
+          _approve: boolean
+          _contribution_id: string
+          _note: string
+          _points: number
+        }
+        Returns: {
+          points_awarded: number
+          title: string
+          user_id: string
+        }[]
+      }
+      review_withdrawal_request: {
+        Args: {
+          _action: string
+          _admin_id: string
+          _note: string
+          _request_id: string
+        }
+        Returns: {
+          points: number
+          status: string
+          user_id: string
+        }[]
+      }
+      settle_payment_success: {
+        Args: { _code: string; _reference: string }
+        Returns: {
+          result_product: string
+          result_status: string
+        }[]
       }
     }
     Enums: {

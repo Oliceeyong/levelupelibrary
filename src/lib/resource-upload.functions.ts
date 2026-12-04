@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { checkResourceFile } from "./resource-formats";
+import sanitizeHtml from "sanitize-html";
+import { checkResourceFile, KIND_MAX_BYTES } from "./resource-formats";
 
 type FileMeta = { name: string; type: string; size: number };
 
@@ -64,6 +65,7 @@ export const adminFinalizeResource = createServerFn({ method: "POST" })
       author?: string;
       description?: string;
       categoryId?: string | null;
+      tags?: string[];
       isPublished?: boolean;
     }) => input,
   )
@@ -71,7 +73,9 @@ export const adminFinalizeResource = createServerFn({ method: "POST" })
     const { requireAdmin, assertUuid, logAudit, HttpError } = await import("./guards.server");
     const profile = await requireAdmin(context.supabase, context.userId);
     const resourceId = assertUuid(data.resourceId, "resource id");
-    const title = String(data.title ?? "").trim().slice(0, 300);
+    const title = String(data.title ?? "")
+      .trim()
+      .slice(0, 300);
     if (!title) throw new HttpError(400, "Title is required");
 
     const check = checkResourceFile(data.fileName, data.fileType, Number(data.fileSize));
@@ -79,10 +83,19 @@ export const adminFinalizeResource = createServerFn({ method: "POST" })
     if (!data.filePath.startsWith(`${resourceId}/`) || data.filePath.includes("..")) {
       throw new HttpError(400, "Invalid upload path");
     }
-    if (data.coverPath && (!data.coverPath.startsWith(`${resourceId}/`) || data.coverPath.includes(".."))) {
+    if (
+      data.coverPath &&
+      (!data.coverPath.startsWith(`${resourceId}/`) || data.coverPath.includes(".."))
+    ) {
       throw new HttpError(400, "Invalid cover path");
     }
     const categoryId = data.categoryId ? assertUuid(data.categoryId, "category id") : null;
+    const tags = Array.isArray(data.tags)
+      ? [...new Set(data.tags.map((tag) => String(tag).trim().slice(0, 50)).filter(Boolean))].slice(
+          0,
+          20,
+        )
+      : [];
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const objectName = data.filePath.slice(resourceId.length + 1);
@@ -91,7 +104,83 @@ export const adminFinalizeResource = createServerFn({ method: "POST" })
       .list(resourceId, { search: objectName, limit: 5 });
     const stored = (listed ?? []).find((o) => o.name === objectName);
     if (!stored) throw new HttpError(400, "The file has not finished uploading yet");
-    const storedSize = Number((stored.metadata as { size?: number } | null)?.size ?? data.fileSize);
+    let storedSize = Number((stored.metadata as { size?: number } | null)?.size ?? data.fileSize);
+    if (
+      !Number.isFinite(storedSize) ||
+      storedSize <= 0 ||
+      storedSize > KIND_MAX_BYTES[check.kind]
+    ) {
+      throw new HttpError(400, "The uploaded file exceeds the size limit for this format");
+    }
+
+    if (check.ext === "svg") {
+      const { data: source, error: downloadError } = await supabaseAdmin.storage
+        .from(check.bucket)
+        .download(data.filePath);
+      if (downloadError || !source) throw new HttpError(400, "Could not verify the SVG upload");
+
+      const sanitized = sanitizeHtml(await source.text(), {
+        allowedTags: [
+          "svg",
+          "g",
+          "path",
+          "circle",
+          "ellipse",
+          "line",
+          "polyline",
+          "polygon",
+          "rect",
+          "text",
+          "tspan",
+          "title",
+          "desc",
+        ],
+        allowedAttributes: {
+          svg: ["xmlns", "width", "height", "viewBox", "preserveAspectRatio", "role", "aria-label"],
+          "*": [
+            "fill",
+            "stroke",
+            "stroke-width",
+            "stroke-linecap",
+            "stroke-linejoin",
+            "stroke-miterlimit",
+            "opacity",
+            "transform",
+            "x",
+            "y",
+            "cx",
+            "cy",
+            "r",
+            "rx",
+            "ry",
+            "x1",
+            "x2",
+            "y1",
+            "y2",
+            "points",
+            "d",
+            "font-size",
+            "text-anchor",
+          ],
+        },
+        allowedSchemes: [],
+        allowProtocolRelative: false,
+        disallowedTagsMode: "discard",
+      });
+      if (!/^\s*<svg\b/i.test(sanitized) || !/<\/svg>\s*$/i.test(sanitized)) {
+        throw new HttpError(400, "The SVG could not be safely sanitized");
+      }
+      const sanitizedBytes = Buffer.from(sanitized, "utf8");
+      const { error: replaceError } = await supabaseAdmin.storage
+        .from(check.bucket)
+        .upload(data.filePath, sanitizedBytes, {
+          contentType: "image/svg+xml",
+          cacheControl: "3600",
+          upsert: true,
+        });
+      if (replaceError) throw new HttpError(500, "Could not save the sanitized SVG");
+      storedSize = sanitizedBytes.byteLength;
+    }
 
     const { error } = await supabaseAdmin.from("resources").insert({
       id: resourceId,
@@ -99,6 +188,7 @@ export const adminFinalizeResource = createServerFn({ method: "POST" })
       author: data.author?.trim().slice(0, 200) || null,
       description: data.description?.trim().slice(0, 5000) || null,
       category_id: categoryId,
+      tags,
       resource_type: check.kind,
       file_path: data.filePath,
       cover_path: data.coverPath ?? null,

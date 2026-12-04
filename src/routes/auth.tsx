@@ -1,6 +1,7 @@
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { safeAuthError } from "@/lib/auth-errors";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
@@ -27,8 +28,13 @@ export const Route = createFileRoute("/auth")({
       { property: "og:description", content: "Access the LEVELUP E-Library member area." },
     ],
   }),
-  component: AuthPage,
+  component: AuthRouteContent,
 });
+
+function AuthRouteContent() {
+  const location = useLocation();
+  return location.pathname === "/auth/callback" ? <Outlet /> : <AuthPage />;
+}
 
 function AuthPage() {
   const navigate = useNavigate();
@@ -51,7 +57,7 @@ function AuthPage() {
     });
     setBusy(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(safeAuthError(error, "signin"));
       return;
     }
     navigate({ to: "/library", replace: true });
@@ -61,16 +67,22 @@ function AuthPage() {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const gender = String(form.get("gender") ?? "");
+    const password = String(form.get("password") ?? "");
+    const confirmation = String(form.get("password_confirmation") ?? "");
     if (!gender) {
       toast.error("Please select your gender");
+      return;
+    }
+    if (password !== confirmation) {
+      toast.error("Passwords do not match");
       return;
     }
     setBusy(true);
     const { data, error } = await supabase.auth.signUp({
       email: String(form.get("email")),
-      password: String(form.get("password")),
+      password,
       options: {
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
         data: {
           full_name: String(form.get("full_name") ?? ""),
           gender,
@@ -83,7 +95,7 @@ function AuthPage() {
     });
     setBusy(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(safeAuthError(error, "signup"));
       return;
     }
     if (data.session) {
@@ -114,10 +126,10 @@ function AuthPage() {
       redirectTo: `${window.location.origin}/reset-password`,
     });
     if (error) {
-      toast.error(error.message);
+      toast.error(safeAuthError(error, "reset"));
       return;
     }
-    toast.success("Password reset link sent — check your inbox.");
+    toast.success("If an account exists for that address, a password reset link has been sent.");
   }
 
   return (
@@ -187,7 +199,7 @@ function AuthPage() {
                     <Label htmlFor="full_name">Full name</Label>
                     <Input id="full_name" name="full_name" required />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="reg-email">Email</Label>
                       <Input id="reg-email" name="email" type="email" required />
@@ -201,13 +213,12 @@ function AuthPage() {
                         <SelectContent>
                           <SelectItem value="male">Male</SelectItem>
                           <SelectItem value="female">Female</SelectItem>
-                          <SelectItem value="other">Other</SelectItem>
                           <SelectItem value="prefer_not_to_say">Prefer not to say</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="phone">Phone (optional)</Label>
                       <Input id="phone" name="phone" />
@@ -217,7 +228,7 @@ function AuthPage() {
                       <Input id="occupation" name="occupation" />
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="institution">Institution (optional)</Label>
                       <Input id="institution" name="institution" />
@@ -232,6 +243,17 @@ function AuthPage() {
                     <Input
                       id="reg-password"
                       name="password"
+                      type="password"
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="password_confirmation">Confirm password</Label>
+                    <Input
+                      id="password_confirmation"
+                      name="password_confirmation"
                       type="password"
                       required
                       minLength={8}

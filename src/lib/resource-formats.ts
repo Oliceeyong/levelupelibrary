@@ -48,14 +48,23 @@ export const KIND_LABEL: Record<ResourceKind, string> = {
 export const FORMATS: Record<string, { kind: ResourceKind; mimes: string[] }> = {
   pdf: { kind: "pdf", mimes: ["application/pdf"] },
   doc: { kind: "word", mimes: ["application/msword"] },
-  docx: { kind: "word", mimes: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"] },
+  docx: {
+    kind: "word",
+    mimes: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  },
   odt: { kind: "word", mimes: ["application/vnd.oasis.opendocument.text"] },
   rtf: { kind: "word", mimes: ["application/rtf", "text/rtf"] },
   ppt: { kind: "presentation", mimes: ["application/vnd.ms-powerpoint"] },
-  pptx: { kind: "presentation", mimes: ["application/vnd.openxmlformats-officedocument.presentationml.presentation"] },
+  pptx: {
+    kind: "presentation",
+    mimes: ["application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+  },
   odp: { kind: "presentation", mimes: ["application/vnd.oasis.opendocument.presentation"] },
   xls: { kind: "spreadsheet", mimes: ["application/vnd.ms-excel"] },
-  xlsx: { kind: "spreadsheet", mimes: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"] },
+  xlsx: {
+    kind: "spreadsheet",
+    mimes: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  },
   ods: { kind: "spreadsheet", mimes: ["application/vnd.oasis.opendocument.spreadsheet"] },
   txt: { kind: "text", mimes: ["text/plain"] },
   csv: { kind: "text", mimes: ["text/csv", "application/vnd.ms-excel", "text/plain"] },
@@ -86,11 +95,18 @@ export const FORMATS: Record<string, { kind: ResourceKind; mimes: string[] }> = 
 
 const GENERIC_MIMES = ["", "application/octet-stream", "binary/octet-stream"];
 
-export const ACCEPT_ATTR = Object.keys(FORMATS).map((e) => "." + e).join(",");
+export const ACCEPT_ATTR = Object.keys(FORMATS)
+  .map((e) => "." + e)
+  .join(",");
 
 export function fileExtension(name: string): string {
   const i = name.lastIndexOf(".");
-  return i < 0 ? "" : name.slice(i + 1).toLowerCase().replace(/[^a-z0-9]/g, "");
+  return i < 0
+    ? ""
+    : name
+        .slice(i + 1)
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
 }
 
 export type FormatCheck =
@@ -102,15 +118,23 @@ export function checkResourceFile(name: string, mime: string, size: number): For
   const ext = fileExtension(name);
   const fmt = FORMATS[ext];
   if (!fmt) {
-    return { ok: false, error: `".${ext || "?"}" files aren't supported yet. Supported: ${Object.keys(FORMATS).join(", ")}.` };
+    return {
+      ok: false,
+      error: `".${ext || "?"}" files aren't supported yet. Supported: ${Object.keys(FORMATS).join(", ")}.`,
+    };
   }
   const m = (mime || "").toLowerCase();
   if (!GENERIC_MIMES.includes(m) && !fmt.mimes.includes(m)) {
     return { ok: false, error: `This file says it is "${m}", which doesn't match a .${ext} file.` };
   }
   if (!Number.isFinite(size) || size <= 0) return { ok: false, error: "The file is empty." };
-  const max = KIND_MAX_BYTES[fmt.kind];
-  if (size > max) return { ok: false, error: `Too large: ${KIND_LABEL[fmt.kind]} files can be up to ${formatBytes(max)}.` };
+  const max = ext === "svg" ? 10 * MB : KIND_MAX_BYTES[fmt.kind];
+  if (size > max) {
+    return {
+      ok: false,
+      error: `Too large: ${KIND_LABEL[fmt.kind]} files can be up to ${formatBytes(max)}.`,
+    };
+  }
   return {
     ok: true,
     kind: fmt.kind,

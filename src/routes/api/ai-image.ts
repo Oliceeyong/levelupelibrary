@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { generateImage } from "ai";
 
 type Body = {
   conversation_id?: unknown;
@@ -12,9 +13,8 @@ export const Route = createFileRoute("/api/ai-image")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { authenticate, assertOwnedConversation, json, UUID_RE } = await import(
-          "@/lib/api-auth.server"
-        );
+        const { authenticate, assertOwnedConversation, json, UUID_RE } =
+          await import("@/lib/api-auth.server");
         const {
           loadMediaSettings,
           countToday,
@@ -22,9 +22,6 @@ export const Route = createFileRoute("/api/ai-image")({
           IMAGE_QUALITIES,
           IMAGE_MODEL,
           IMAGE_PROVIDER,
-          GATEWAY,
-          gatewayKey,
-          base64ToBytes,
         } = await import("@/lib/media.server");
 
         const caller = await authenticate(request);
@@ -50,8 +47,11 @@ export const Route = createFileRoute("/api/ai-image")({
         if (!settings.imageEnabled)
           return json(503, "Image generation is currently disabled by the administrator.");
 
-        const ratio = String(body.aspect_ratio ?? "1:1");
-        const size = IMAGE_SIZES[ratio] ?? IMAGE_SIZES["1:1"];
+        const requestedRatio = String(body.aspect_ratio ?? "1:1");
+        const ratio = Object.prototype.hasOwnProperty.call(IMAGE_SIZES, requestedRatio)
+          ? requestedRatio
+          : "1:1";
+        const size = IMAGE_SIZES[ratio]!;
         const maxQualityIndex = IMAGE_QUALITIES.indexOf(
           settings.imageMaxQuality as (typeof IMAGE_QUALITIES)[number],
         );
@@ -60,7 +60,10 @@ export const Route = createFileRoute("/api/ai-image")({
         );
         const quality =
           IMAGE_QUALITIES[
-            Math.min(requestedIndex < 0 ? 0 : requestedIndex, maxQualityIndex < 0 ? 2 : maxQualityIndex)
+            Math.min(
+              requestedIndex < 0 ? 0 : requestedIndex,
+              maxQualityIndex < 0 ? 2 : maxQualityIndex,
+            )
           ];
         const count = Math.max(
           1,
@@ -70,10 +73,6 @@ export const Route = createFileRoute("/api/ai-image")({
         const used = await countToday(admin, userId, "image");
         if (used + count > settings.imageDailyLimit)
           return json(429, "You have reached your daily image generation limit.");
-
-        const apiKey = gatewayKey();
-        if (!apiKey)
-          return json(503, "Image generation is temporarily unavailable. Please try again.");
 
         await admin
           .from("ai_messages")
@@ -93,46 +92,24 @@ export const Route = createFileRoute("/api/ai-image")({
             const mediaIds: string[] = [];
             for (let i = 0; i < count; i += 1) {
               send({ type: "status", message: `Generating image ${i + 1} of ${count}…` });
-              let b64: string | null = null;
+              let image: { mediaType: string; uint8Array: Uint8Array } | null = null;
               let failure: string | null = null;
               try {
-                const upstream = await fetch(`${GATEWAY}/v1/images/generations`, {
-                  method: "POST",
-                  headers: {
-                    "content-type": "application/json",
-                    Authorization: `Bearer ${apiKey}`,
-                  },
-                  body: JSON.stringify({
-                    model: IMAGE_MODEL,
-                    prompt,
-                    size,
-                    quality,
-                    n: 1,
-                  }),
+                const generated = await generateImage({
+                  model: IMAGE_MODEL,
+                  prompt,
+                  size,
+                  n: 1,
+                  abortSignal: request.signal,
+                  providerOptions: { openai: { quality } },
                 });
-                if (!upstream.ok) {
-                  const payload = (await upstream.json().catch(() => null)) as {
-                    error?: { message?: string };
-                    message?: string;
-                  } | null;
-                  failure =
-                    upstream.status === 400
-                      ? payload?.error?.message ??
-                        payload?.message ??
-                        "That prompt could not be used for image generation."
-                      : upstream.status === 429
-                        ? "Image generation is busy. Please try again shortly."
-                        : "Image generation is temporarily unavailable. Please try again.";
-                } else {
-                  const jsonBody = (await upstream.json()) as { data?: { b64_json?: string }[] };
-                  b64 = jsonBody.data?.[0]?.b64_json ?? null;
-                  if (!b64) failure = "Image generation returned no image. Please try again.";
-                }
+                image = generated.images[0] ?? null;
+                if (!image) failure = "Image generation returned no image. Please try again.";
               } catch {
                 failure = "Image generation is temporarily unavailable. Please try again.";
               }
 
-              if (!b64) {
+              if (!image) {
                 await admin.from("ai_media_generations").insert({
                   user_id: userId,
                   conversation_id: conversationId,
@@ -150,10 +127,17 @@ export const Route = createFileRoute("/api/ai-image")({
               }
 
               const id = crypto.randomUUID();
-              const path = `${userId}/${id}.png`;
+              const contentType = image.mediaType || "image/png";
+              const extension =
+                contentType === "image/jpeg"
+                  ? "jpg"
+                  : contentType === "image/webp"
+                    ? "webp"
+                    : "png";
+              const path = `${userId}/${id}.${extension}`;
               const { error: uploadError } = await admin.storage
                 .from("ai-generated-images")
-                .upload(path, base64ToBytes(b64), { contentType: "image/png", upsert: true });
+                .upload(path, image.uint8Array, { contentType, upsert: true });
               if (uploadError) {
                 send({ type: "error", message: "The generated image could not be saved." });
                 break;
